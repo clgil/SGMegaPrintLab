@@ -727,6 +727,35 @@ def _auditar_tras_rollback(session):
     _SNAPSHOTS_UPDATE.clear()
 
 
+_TABLA_AUDITORIA_VERIFICADA = False
+
+
+def _asegurar_tabla_auditoria(conn):
+    """Crea `audit_log` si falta (idempotente).
+
+    El esquema se gestiona con Flask-Migrate (`flask db upgrade`), pero las
+    bases de datos que se crearon ANTES de la migración b7c31d92e4a1 no
+    tienen la tabla. Como los hooks de auditoría se ejecutan dentro del
+    commit del cambio auditado, su fallo convertía cualquier alta (p. ej.
+    POST /ordenes/nuevo) en un error 500 "no such table: audit_log".
+
+    Esta comprobación garantiza que la bitácora exista aunque el taller no
+    haya aplicado la migración todavía; la creación es segura porque la
+    tabla es append-only y no interfiere con Alembic (que detectará la
+    tabla ya existente o puede gestionarse con `flask db stamp`).
+    """
+    global _TABLA_AUDITORIA_VERIFICADA
+    if _TABLA_AUDITORIA_VERIFICADA:
+        return
+    try:
+        AuditLog.__table__.create(bind=conn, checkfirst=True)
+        _TABLA_AUDITORIA_VERIFICADA = True
+    except Exception:
+        # Si aun así no se puede crear, no dejemos abortar la operación de
+        # negocio: la auditoría es valiosa, pero no debe tumbar la app.
+        pass
+
+
 def _escribir_log(action, target, mapper, old=None, new=None):
     """Inserta la fila de auditoría en la MISMA transacción del cambio.
 
@@ -739,6 +768,7 @@ def _escribir_log(action, target, mapper, old=None, new=None):
     user_id, username, ip = _contexto_usuario()
     session = object_session(target) or db.session
     conn = session.connection()
+    _asegurar_tabla_auditoria(conn)
     stmt = AuditLog.__table__.insert().values(
         user_id=user_id,
         username=username,

@@ -7,7 +7,53 @@ from flask_login import login_required, current_user
 from models import db, Cliente
 from routes.decorators import rol_requerido
 
+# NOTE: no url_prefix here. The blueprint is registered with
+# url_prefix='/clientes' in routes/__init__.py, which turned the API route
+# defined below into '/clientes/api/clientes/<id>/dispositivos'. The JS of
+# templates/ordenes/formulario.html (and formulario_edicion.html) fetches
+# '/api/clientes/<id>/dispositivos', so we expose an additional root-level
+# rule that Flask can match without breaking the existing endpoint.
 clientes_bp = Blueprint('clientes', __name__, template_folder='../templates')
+
+
+@clientes_bp.record_once
+def _exponer_api_en_raiz(state):
+    """Expone la API de dispositivos también en la raíz del dominio.
+
+    El blueprint se registra con url_prefix='/clientes' (routes/__init__.py),
+    por lo que la ruta definida abajo quedaba en
+    '/clientes/api/clientes/<id>/dispositivos'. Sin embargo, el JavaScript de
+    templates/ordenes/formulario.html y formulario_edicion.html solicita
+    '/api/clientes/<id>/dispositivos', que devolvía 404. Registramos una
+    regla adicional en la raíz apuntando al MISMO endpoint; la ruta original
+    sigue existiendo por compatibilidad.
+    """
+    app = state.app
+
+    # Durante register(), las vistas del blueprint todavía NO están en
+    # `clientes_bp.view_functions` (Flask las copia al app justo después de
+    # ejecutar las funciones diferidas). Por eso se envuelve el registro en
+    # una función diferida EXTRA: Flask la ejecuta al final de
+    # register_blueprint(), cuando `app.view_functions` ya contiene
+    # 'clientes.api_dispositivos_cliente'.
+    def _registrar_en_raiz(_state=None):
+        # Si Flask nos pasa el BlueprintSetupState, extraer el app real.
+        _app = getattr(_state, 'app', None) or app
+        rule = '/api/clientes/<int:cliente_id>/dispositivos'
+        if any(str(r) == rule for r in _app.url_map.iter_rules()):
+            return
+        vista = _app.view_functions.get('clientes.api_dispositivos_cliente')
+        if vista is None:
+            return  # no debería ocurrir; nunca romper el arranque
+        _app.add_url_rule(
+            rule,
+            endpoint='api_clientes_dispositivos_raiz',
+            view_func=vista,
+            methods=['GET'],
+        )
+
+    # Diferir hasta que el blueprint haya terminado de registrarse.
+    clientes_bp.deferred_functions.append(_registrar_en_raiz)
 
 
 @clientes_bp.route('/')
