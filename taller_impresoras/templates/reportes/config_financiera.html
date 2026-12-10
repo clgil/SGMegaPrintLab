@@ -22,7 +22,7 @@
                 <div class="row">
                     <div class="col-md-6">
                         <label class="form-label">Tipo de Régimen:</label>
-                        <select name="regimen_fiscal" class="form-select" id="regimenFiscal" onchange="toggleRegimen()">
+                        <select name="regimen_fiscal" class="form-select" id="regimenFiscal">
                             <option value="general" {% if config.get('regimen_fiscal') == 'general' %}selected{% endif %}>General (Escala Progresiva)</option>
                             <option value="simplificado" {% if config.get('regimen_fiscal') == 'simplificado' %}selected{% endif %}>Simplificado (Cuota Fija)</option>
                         </select>
@@ -106,7 +106,7 @@
     </form>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 function toggleRegimen() {
     var regimen = document.getElementById('regimenFiscal').value;
     var cuotaDiv = document.getElementById('cuotaFijaDiv');
@@ -125,5 +125,9 @@ function toggleRegimen() {
 document.addEventListener('DOMContentLoaded', function() {
     toggleRegimen();
 });
+
+// Listener declarativo del régimen fiscal.
+const regimenFiscalEl = document.getElementById('regimenFiscal');
+if (regimenFiscalEl) regimenFiscalEl.addEventListener('change', toggleRegimen);
 </script>
 {% endblock %}

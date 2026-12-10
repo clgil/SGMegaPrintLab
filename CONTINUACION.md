@@ -1,4 +1,4 @@
-# Continuación del proyecto SGMegaPrintLab — Fases 1 y 2
+# Continuación del proyecto SGMegaPrintLab — Fases 1 a 3
 
 > **Fecha:** 10/12/2026
 > **Rama de trabajo:** `fase-1-seguridad`
@@ -47,7 +47,25 @@ Se implementó la **Fase 1 — Seguridad y viabilidad** del plan de análisis:
 
 **Resultado de los tests:** `41 passed`.
 
-> ✅ **Estado del repositorio:** Fase 1 commiteada en `6145fec` y Fase 2 en `4956bca` (rama `fase-1-seguridad`, **sin push**). Árbol limpio. Ver §9.
+### 1.3. Fase 3 — Robustez
+
+| # | Tarea | Estado |
+|---|-------|--------|
+| 1 | Eliminar código muerto (`app_original_backup.py`) y la ruta duplicada `auth.configuracion_taller` | ✅ |
+| 2 | CI con lint (`ruff`) + tests en todas las ramas y PRs | ✅ |
+| 3 | Logging estructurado (consola + archivo rotativo + una línea por petición) | ✅ |
+| 4 | Servicio de respaldos reutilizable + CLI `backup-auto` con verificación y retención | ✅ |
+| 5 | Restauración verificada con rollback automático si falla la integridad | ✅ |
+| 6 | Migración de índices para dashboard y reportes | ✅ |
+| 7 | CSP con nonce por petición; scripts inline sin `'unsafe-inline'` | ✅ |
+| 8 | Refactor de handlers inline (`onclick/onsubmit/onchange/onload`) a listeners | ✅ |
+| 9 | Tests de permisos por rol, respaldos, restauración y agregados del dashboard | ✅ |
+| 10 | Constantes de frecuencias de contrato y validación de frecuencia | ✅ |
+| 11 | Agregados del dashboard en SQL (sin N+1 ni sumas en Python) | ✅ |
+
+**Resultado de los tests:** `63 passed`. `ruff check .` sin errores.
+
+> ✅ **Estado del repositorio:** Fase 1 en `6145fec`, Fase 2 en `4956bca` y Fase 3 en el commit más reciente (rama `fase-1-seguridad`, **sin push**). Ver §9.
 
 
 ---
@@ -267,6 +285,41 @@ python -m pytest
   - VERSION `v1.1.0`; no cachea respuestas `no-store/private`; purga caché dinámica al volver a `/login` y por mensaje `CLEAR_DYNAMIC_CACHE`.
   - Chart.js se sirve localmente (`static/js/chart.umd.min.js`) para funcionar sin CDN y cumplir la CSP.
 
+### 3.6. Fase 3 — nuevos módulos y cambios
+
+- **`app_original_backup.py`** eliminado (código muerto e inseguro).
+- **`routes/auth.py`**: eliminada la ruta duplicada `configuracion_taller`; la navegación apunta a `backup.configuracion` (versión que valida imágenes).
+- **`utils/logging_config.py`** (nuevo)
+  - Consola + `RotatingFileHandler` en `logs/app.log` (5 MB × 5).
+  - Una línea por petición: método, ruta, estado, duración, usuario e IP.
+  - Excluye estáticos; no registra cuerpos ni contraseñas. En tests no escribe archivo.
+  - Configurable con `LOG_LEVEL`, `LOG_TO_FILE` y `LOG_FILE`.
+- **`services/backup_service.py`** (nuevo)
+  - `crear_backup()`, `validar_sqlite()`, `listar_backups()` y `purgar_backups()`.
+  - Copia con `sqlite3.Connection.backup`, verifica `PRAGMA integrity_check` y tablas mínimas.
+  - Si la verificación falla, elimina la copia defectuosa.
+- **`routes/backup.py`**
+  - Usa el servicio; la restauración valida antes y después, y si la verificación posterior falla recupera automáticamente el respaldo previo.
+  - Archivos temporales con nombre único (`uuid4`) y limpieza garantizada.
+- **CLI `flask backup-auto`**
+  - Crea un respaldo verificado en `backup/` y rota los automáticos (`--retener`, por defecto 30).
+  - No toca los respaldos manuales.
+- **`models.py`**
+  - `index=True` en fechas/estados/FKs usados por dashboard y reportes (migración `68a53bb1b75d`).
+  - `FRECUENCIAS_CONTRATO` como única fuente de verdad.
+  - `calcular_proxima_visita()` devuelve `None` ante frecuencia desconocida y no programa visitas posteriores a `fecha_fin`.
+- **CSP con nonce**
+  - `g.csp_nonce` se genera en `before_request` y se expone a plantillas con un context processor.
+  - `script-src 'self' 'nonce-…'`; se mantiene `style-src 'self' 'unsafe-inline'` (los estilos inline tienen menor riesgo XSS).
+  - Todos los `<script>` inline llevan `nonce="{{ csp_nonce }}"`.
+  - Los handlers `on*=` pasaron a listeners en JS o a atributos declarativos (`data-confirm`, `data-print`, `data-eliminar-pieza`).
+- **`services/dashboard_service.py`**
+  - `ingresos_brutos`, `inversion_piezas`, `valor_inventario`, `gastos` y la ganancia anual se agregan en SQL.
+  - Se elimina el recorrido N+1 de órdenes/piezas en Python.
+- **CI**
+  - `.github/workflows/python-app.yml` instala `requirements-dev.txt`, ejecuta `ruff check .` y `pytest` en Python 3.10/3.11 para cualquier rama y PR.
+  - `ruff.toml` limita las reglas a `E9` y `F` (errores reales, sin imponer estilo).
+
 ---
 
 ## 4. Verificación realizada
@@ -299,6 +352,13 @@ Smoke test con base en memoria (`create_app('testing')`):
 | Subida de HTML renombrado a `.png` | Rechazada por contenido |
 | HTML autenticado | `Cache-Control: no-store, private` + CSP |
 | `static/sw.js` | No cachea HTML con `no-store`; limpia caché al volver a `/login` |
+| `flask backup-auto` | Crea copia verificada y aplica retención |
+| `flask db check` tras migración de índices | “No new upgrade operations detected.” |
+| `ruff check .` | Sin errores (E9/F) |
+| CSP en dashboard/login | `script-src 'self' 'nonce-…'`, sin `'unsafe-inline'` |
+| Permisos por rol | Anónimo → login; cliente/proveedor → dashboard; técnico → inventario sí, usuarios no; admin → todo |
+| Restauración con archivo no SQLite | Rechazada, sin tocar la base activa |
+| Agregados del dashboard | `valor_inventario`, `inversion_piezas` y `ganancia_neta` correctos en SQL |
 
 ---
 
@@ -324,9 +384,11 @@ Smoke test con base en memoria (`create_app('testing')`):
 
 ### 5.4. Restauración de respaldos
 
-- Usa la API de backup de SQLite y valida integridad/tablas.
+- Usa la API de backup de SQLite y valida integridad/tablas antes y después.
+- Antes de restaurar crea un respaldo automático verificado; si la base restaurada no pasa la verificación, **revierte** al respaldo previo.
 - Tras restaurar, **reinicia la aplicación** (Gunicorn/systemd) para descartar conexiones cacheadas.
 - El límite global de subida es 32 MB (`MAX_CONTENT_LENGTH`); si la BD crece, súbelo.
+- Programación sugerida (cron): `flask --app app backup-auto --retener 30`.
 
 ### 5.5. SQLite
 
@@ -366,12 +428,16 @@ Smoke test con base en memoria (`create_app('testing')`):
 - Purga: `flask purge-login-intentos --dias 2` (también se hace limpieza
   ligera en cada fallo).
 
-### 5.11. Cabeceras, caché y Service Worker
+### 5.11. Cabeceras, CSP con nonce y Service Worker
 
 - HTML privado: `Cache-Control: no-store, private`; los estáticos mantienen su
   caché.
-- CSP con `'unsafe-inline'` por los scripts/estilos inline existentes, pero
-  bloquea `object`, `base`, formularios externos y `frame-ancestors`.
+- CSP: `script-src 'self' 'nonce-…'` (ya **sin** `'unsafe-inline'` para
+  scripts). Los estilos inline siguen permitidos con `'unsafe-inline'`.
+- Cada `<script>` inline debe llevar `nonce="{{ csp_nonce }}"`. Si añades uno
+  nuevo sin nonce, el navegador lo bloqueará.
+- No usar atributos `onclick`, `onsubmit`, `onchange` ni `onload`: usa
+  listeners en JS o los atributos declarativos `data-confirm` / `data-print`.
 - Chart.js se descargó a `static/js/chart.umd.min.js`; no se depende de CDN.
 - El SW no cachea respuestas `no-store/private` y purga la caché dinámica al
   volver a `/login` o al enviar el formulario de logout.
@@ -387,6 +453,37 @@ Smoke test con base en memoria (`create_app('testing')`):
 - `app.py` crea una app a nivel de módulo (`app = create_app()`); en tests se ignora y se crea otra con `create_app('testing')`.
 - Si en tu PC `.env` tiene `FLASK_ENV=production`, **el import de `app` fallará** si `SECRET_KEY` no es válida. Es intencional. Para tests, exporta `FLASK_ENV=development` o no tengas `.env` en producción.
 
+### 5.14. Logging
+
+- Formato: `fecha nivel [logger] mensaje`, en consola y `logs/app.log`.
+- Rotación automática (5 MB × 5); `logs/` está ignorado por Git.
+- Variables: `LOG_LEVEL` (defecto `INFO`), `LOG_TO_FILE` (`1`/`0`) y `LOG_FILE`.
+- En tests (`TESTING=True`) no se escribe archivo ni se duplican handlers.
+- Login correcto/fallido y bloqueos por rate limit quedan registrados.
+
+### 5.15. Respaldos y CLI
+
+- Toda copia se hace con `services/backup_service.py`; no dupliques lógica.
+- `flask backup-auto --retener N [--directorio RUTA]` crea un respaldo
+  `taller_auto_backup_*.db` verificado y rota solo los automáticos.
+- Los respaldos manuales (`taller_backup_*.db`) se gestionan desde la interfaz.
+- `validar_sqlite()` exige integridad OK y las tablas `usuarios`, `clientes`,
+  `ordenes` y `configuracion`.
+
+### 5.16. CI y lint
+
+- El workflow se ejecuta en `push` (cualquier rama) y en `pull_request`.
+- Pasos: instalar `requirements-dev.txt`, `ruff check .` y `pytest`.
+- `ruff.toml` solo activa `E9` y `F`; ignora `F811` por imports locales
+  intencionales. Las migraciones y estáticos están excluidos.
+
+### 5.17. Índices y rendimiento
+
+- Migración `68a53bb1b75d` crea índices en `ordenes` (estado, fechas, FKs),
+  `gastos.fecha`, `movimientos_inventario` y `orden_piezas`.
+- El dashboard usa `SUM`/`JOIN` en SQL; evita cargar órdenes y piezas en
+  memoria. Si añades métricas, agrega en SQL y añade el índice necesario.
+
 ---
 
 ## 6. Qué queda pendiente
@@ -395,24 +492,23 @@ Smoke test con base en memoria (`create_app('testing')`):
 
 Todo lo previsto se implementó. Ver §1.2 y §3.5.
 
-### Fase 3 — Robustez (siguiente)
+### Fase 3 — completada ✅
 
-- [ ] Evaluar PostgreSQL para concurrencia y transacciones reales entre workers.
-- [ ] Respaldos programados + verificación automática de integridad.
-- [ ] Índices y optimización de dashboard/reportes con datos reales.
-- [ ] Eliminar código muerto (`app_original_backup.py`, APIs duplicadas, `auth.configuracion_taller` vs `backup.configuracion`).
-- [ ] CI con lint + tests (el workflow actual solo instala dependencias).
-- [ ] Monitoreo/logs estructurados y alertas de stock/mantenimiento.
-- [ ] Endurecer CSP eliminando `'unsafe-inline'` (mover scripts/estilos inline a archivos).
-- [ ] Tests de permisos por rol (administrador/técnico/proveedor/cliente) en cada blueprint.
-- [ ] Revisar el flujo de restauración de respaldos con la app corriendo en producción.
-- [ ] Confirmar que `Contrato.calcular_proxima_visita()` cubre las frecuencias reales del taller.
+Todo lo previsto se implementó. Ver §1.3 y §3.6. Queda como decisión futura:
+
+- [ ] Evaluar PostgreSQL para concurrencia real entre workers (no se migró en
+      esta fase; SQLite sigue siendo válido para un taller pequeño).
+- [ ] Mover también los estilos inline a archivos y quitar `'unsafe-inline'`
+      de `style-src` (los scripts ya usan nonce).
+- [ ] Alertas externas (correo/Telegram) para stock bajo y contratos vencidos;
+      hoy se muestran en el dashboard.
+- [ ] Programar `flask backup-auto` en el sistema operativo (cron/systemd) y
+      probar una restauración real en una copia de producción.
 
 ### Deuda inmediata heredada
 
 - [ ] **Purgar el historial de Git** (`git filter-repo`/BFG) porque `taller.db`, `cookies.txt` y `server.log` estuvieron versionados. Rotar `SECRET_KEY` y contraseñas.
 - [ ] Revisar los cambios locales preexistentes en `static/css/bootstrap.min.css` y `static/js/bootstrap.bundle.min.js` antes de commitear (ya venían modificados; se incluyeron en el commit de Fase 1).
-- [ ] Decidir si se elimina `app_original_backup.py`.
 
 ---
 
@@ -420,18 +516,20 @@ Todo lo previsto se implementó. Ver §1.2 y §3.5.
 
 Prompt sugerido al abrir OpenCode en la carpeta del proyecto:
 
-> “Estoy continuando SGMegaPrintLab en la rama `fase-1-seguridad`. Lee `CONTINUACION.md` y `README.md`. Las Fases 1 y 2 ya están aplicadas y los 41 tests pasan. Quiero empezar la Fase 3: PostgreSQL/robustez, respaldos programados, permisos por rol y CI. No rompas CSRF, la máquina de estados ni el flujo de migraciones.”
+> “Estoy continuando SGMegaPrintLab en la rama `fase-1-seguridad`. Lee `CONTINUACION.md` y `README.md`. Las Fases 1, 2 y 3 ya están aplicadas y los 63 tests pasan. Quiero seguir con la deuda pendiente (purga del historial Git, estilos inline sin `'unsafe-inline'`, alertas externas). No rompas CSRF, la máquina de estados, la CSP con nonce ni el flujo de migraciones.”
 
 Comandos rápidos:
 
 ```bash
 cd taller_impresoras
-python -m pytest                 # 41 passed
-flask --app app db current       # ver revisión Alembic (cabeza: 1d4c5757d9b5)
+python -m pytest                 # 63 passed
+ruff check .                     # lint (E9/F)
+flask --app app db current       # ver revisión Alembic (cabeza: 68a53bb1b75d)
 flask --app app db upgrade       # aplicar pendientes
 flask --app app db check         # comprobar que no faltan migraciones
 flask --app app fix-dates --dry-run
 flask --app app purge-login-intentos --dias 2
+flask --app app backup-auto --retener 30
 ```
 
 ---
@@ -440,14 +538,18 @@ flask --app app purge-login-intentos --dias 2
 
 | Archivo | Rol |
 |---|---|
-| `taller_impresoras/app.py` | Factory, dashboard, CLI (`init-db`, `fix-dates`, `purge-audit-log`, `purge-login-intentos`). |
-| `taller_impresoras/config/__init__.py` | Configuración, `SECRET_KEY` y `TRUST_PROXY`. |
+| `taller_impresoras/app.py` | Factory, dashboard, CSP con nonce, logging y CLI (`init-db`, `fix-dates`, `purge-audit-log`, `purge-login-intentos`, `backup-auto`). |
+| `taller_impresoras/config/__init__.py` | Configuración, `SECRET_KEY`, `TRUST_PROXY`, `LOG_*`. |
 | `taller_impresoras/services/extensions.py` | `db`, `login_manager`, `migrate`, `csrf`, PRAGMAs SQLite. |
 | `taller_impresoras/services/inventario_service.py` | Única vía para mutar stock + movimientos. |
 | `taller_impresoras/services/orden_estado_service.py` | Máquina de estados de órdenes. |
 | `taller_impresoras/services/rate_limit_service.py` | Límite de login persistente. |
+| `taller_impresoras/services/backup_service.py` | Copia/verificación/rotación de respaldos SQLite. |
+| `taller_impresoras/utils/logging_config.py` | Logging a consola/archivo y traza por petición. |
 | `taller_impresoras/utils/uploads.py` | Validación de imágenes por contenido. |
-| `taller_impresoras/models.py` | Modelos + hooks de auditoría + `IntentoLogin`. |
+| `taller_impresoras/models.py` | Modelos + hooks de auditoría + `IntentoLogin` + índices. |
+| `taller_impresoras/ruff.toml` | Reglas de lint (E9/F). |
+| `.github/workflows/python-app.yml` | CI: lint + tests en todas las ramas/PRs. |
 | `taller_impresoras/routes/auth.py` | Login, registro, logout, cambio de contraseña. |
 | `taller_impresoras/routes/ordenes.py` | Núcleo de órdenes, stock y validación. |
 | `taller_impresoras/routes/inventario.py` | Inventario; usa el servicio transaccional. |
@@ -456,18 +558,19 @@ flask --app app purge-login-intentos --dias 2
 | `taller_impresoras/services/dashboard_service.py` | Métricas y alertas. |
 | `taller_impresoras/static/sw.js` | Service Worker; no cachea HTML privado. |
 | `taller_impresoras/templates/base.html` | Layout, meta CSRF, logout POST. |
-| `taller_impresoras/tests/` | Suite pytest (41 tests). |
+| `taller_impresoras/tests/` | Suite pytest (63 tests). |
 
 ---
 
 ## 9. Commit y publicación
 
-Ambas fases están commiteadas **en local**, sin publicar:
+Las tres fases están commiteadas **en local**, sin publicar:
 
 | Commit | Contenido |
 |---|---|
 | `6145fec` | Fase 1: CSRF, `SECRET_KEY`, plantillas, validación y respaldos |
 | `4956bca` | Fase 2: inventario, estados, rate limiting, auditoría, CSP y PWA |
+| (Fase 3) | Robustez: limpieza, CI+ruff, logging, respaldos/CLI, índices, CSP con nonce y tests de permisos |
 
 Para publicar cuando se decida:
 
@@ -484,4 +587,4 @@ git push -u origin fase-1-seguridad
 
 ## 10. Resumen en una frase
 
-Las Fases 1 y 2 dejan el sistema **sin CSRF ausente, sin clave secreta pública, sin `admin123`, con inventario transaccional y trazable, máquina de estados, rate limiting persistente, auditoría fiable, CSP/`no-store`, subidas validadas y respaldos seguros**, respaldado por 41 tests. Lo siguiente es la Fase 3 (PostgreSQL/robustez, respaldos programados, permisos por rol y CI).
+Las Fases 1, 2 y 3 dejan el sistema **sin CSRF ausente, sin clave secreta pública, sin `admin123`, con inventario transaccional y trazable, máquina de estados, rate limiting persistente, auditoría fiable, CSP con nonce, subidas validadas, respaldos verificados con rotación y CLI, logging operativo, índices y CI con lint**, respaldado por 63 tests. Pendiente principal: purgar el historial Git y programar los respaldos en el sistema operativo.

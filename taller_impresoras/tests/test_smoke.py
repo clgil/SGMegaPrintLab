@@ -1,5 +1,4 @@
 """Pruebas de humo y de los fallos corregidos en la Fase 1."""
-from datetime import date
 
 
 def test_login_y_dashboard(logged_client):

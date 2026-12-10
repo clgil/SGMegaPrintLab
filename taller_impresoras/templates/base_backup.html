@@ -133,7 +133,7 @@
                     {% endif %}
                     {% if current_user.rol == 'administrador' %}
                     <li class="nav-item">
-                        <a class="nav-link {% if 'configuracion_taller' in (request.endpoint or '') %}active{% endif %}" href="{{ url_for('auth.configuracion_taller') }}" data-bs-dismiss="offcanvas">
+                        <a class="nav-link {% if request.endpoint == 'backup.configuracion' %}active{% endif %}" href="{{ url_for('backup.configuracion') }}" data-bs-dismiss="offcanvas">
                             <span class="nav-icon">⚙️</span>
                             <span class="nav-text">Configuración</span>
                         </a>
@@ -283,7 +283,7 @@
             {% endif %}
             {% if current_user.rol == 'administrador' %}
             <li class="nav-item">
-                <a class="nav-link {% if 'configuracion_taller' in (request.endpoint or '') %}active{% endif %}" href="{{ url_for('auth.configuracion_taller') }}">
+                <a class="nav-link {% if request.endpoint == 'backup.configuracion' %}active{% endif %}" href="{{ url_for('backup.configuracion') }}">
                     <span class="nav-icon">⚙️</span>
                     <span class="nav-text">Configuración</span>
                 </a>

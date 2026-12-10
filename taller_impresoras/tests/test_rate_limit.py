@@ -23,7 +23,6 @@ def test_login_correcto_limpia_los_fallos(client, app, admin):
     assert respuesta.status_code == 302
 
     from models import IntentoLogin
-    from services.extensions import db
     with app.app_context():
         assert IntentoLogin.query.filter_by(clave='127.0.0.1|admin').count() == 0
 

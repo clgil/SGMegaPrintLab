@@ -2,10 +2,9 @@
 Rutas de reportes para el Sistema de Gestión de Taller de Impresoras
 Adaptado a la realidad cubana - Junio 2026
 """
-from flask import Blueprint, render_template, request, make_response, jsonify, redirect, url_for, flash, send_file
-from flask_login import login_required, current_user
+from flask import Blueprint, render_template, request, make_response, redirect, url_for, flash, send_file
 from models import db, Orden, Pieza, MovimientoInventario, Cliente, Gasto, Configuracion, parsear_fecha_form
-from datetime import date, datetime
+from datetime import date
 import csv
 import io
 from routes.decorators import rol_requerido

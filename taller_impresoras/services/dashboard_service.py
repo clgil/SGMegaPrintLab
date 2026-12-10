@@ -3,7 +3,9 @@ Servicios de negocio para el sistema de gestión de taller
 Estos servicios encapsulan la lógica de negocio separándola de las rutas
 """
 from datetime import datetime, timedelta, date
-from models import db, Orden, Pieza, Gasto, Configuracion, Cliente, Dispositivo, Tecnico, Usuario, parsear_fecha_form
+from models import (db, Orden, OrdenPieza, Pieza, Gasto, Configuracion,
+                    Cliente, Dispositivo, Tecnico, Usuario,
+                    parsear_fecha_form)
 
 
 class DashboardService:
@@ -92,58 +94,70 @@ class DashboardService:
         stats['ordenes_completadas'] = ordenes_completadas
         stats['ordenes_pendientes'] = ordenes_pendientes
         
-        # Métricas financieras
-        ordenes_entregadas = Orden.query.filter(
+        # Métricas financieras. Se agregan en SQL para no cargar todas las
+        # órdenes/piezas en memoria (el dashboard se consulta a diario).
+        filtro_entregadas = (
             Orden.estado == 'Entregado',
             Orden.fecha_entrega >= fecha_inicio,
-            Orden.fecha_entrega <= fecha_fin
-        ).all()
-        
-        stats['ingresos_brutos'] = sum(o.costo_total for o in ordenes_entregadas) or 0
-        
-        inversion_piezas = 0
-        for orden in ordenes_entregadas:
-            for op in orden.piezas_usadas:
-                if op.pieza_rel:
-                    inversion_piezas += op.cantidad * op.pieza_rel.precio_costo
-        stats['inversion_piezas'] = inversion_piezas
-        
-        stats['valor_inventario'] = sum(p.cantidad * p.precio_costo for p in Pieza.query.all()) or 0
-        
+            Orden.fecha_entrega <= fecha_fin,
+        )
+        stats['ingresos_brutos'] = db.session.query(
+            db.func.sum(Orden.costo_total)
+        ).filter(*filtro_entregadas).scalar() or 0
+
+        stats['inversion_piezas'] = db.session.query(
+            db.func.sum(OrdenPieza.cantidad * Pieza.precio_costo)
+        ).select_from(OrdenPieza).join(
+            Orden, OrdenPieza.orden_id == Orden.id
+        ).join(
+            Pieza, OrdenPieza.pieza_id == Pieza.id
+        ).filter(*filtro_entregadas).scalar() or 0
+
+        stats['valor_inventario'] = db.session.query(
+            db.func.sum(Pieza.cantidad * Pieza.precio_costo)
+        ).scalar() or 0
+
         gastos_operativos = db.session.query(db.func.sum(Gasto.monto)).filter(
             Gasto.fecha >= fecha_inicio,
             Gasto.fecha <= fecha_fin
         ).scalar() or 0
         stats['gastos_operativos'] = gastos_operativos
-        
-        stats['ganancia_neta'] = stats['ingresos_brutos'] - inversion_piezas - gastos_operativos
+
+        stats['ganancia_neta'] = (stats['ingresos_brutos']
+                                  - stats['inversion_piezas']
+                                  - gastos_operativos)
         
         # Cálculo de tributos
         config = {c.clave: c.valor for c in Configuracion.query.all()}
         stats['regimen_fiscal'] = config.get('regimen_fiscal', 'general')
         
-        # Ingresos anuales para cálculo de ISIP
-        inicio_anio = ahora.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0).strftime('%Y-%m-%d')
-        ordenes_anio = Orden.query.filter(
+        # Ingresos anuales para cálculo de ISIP (también agregados en SQL).
+        inicio_anio = date(ahora.year, 1, 1)
+        fin_anio = ahora.date()
+        filtro_anio = (
             Orden.estado == 'Entregado',
             Orden.fecha_entrega >= inicio_anio,
-            Orden.fecha_entrega <= ahora.strftime('%Y-%m-%d')
-        ).all()
-        
-        ingresos_anio = sum(o.costo_total for o in ordenes_anio) or 0
-        inversion_piezas_anio = sum(
-            op.cantidad * op.pieza_rel.precio_costo 
-            for o in ordenes_anio 
-            for op in o.piezas_usadas 
-            if op.pieza_rel
-        ) or 0
-        
+            Orden.fecha_entrega <= fin_anio,
+        )
+        ingresos_anio = db.session.query(
+            db.func.sum(Orden.costo_total)
+        ).filter(*filtro_anio).scalar() or 0
+        inversion_piezas_anio = db.session.query(
+            db.func.sum(OrdenPieza.cantidad * Pieza.precio_costo)
+        ).select_from(OrdenPieza).join(
+            Orden, OrdenPieza.orden_id == Orden.id
+        ).join(
+            Pieza, OrdenPieza.pieza_id == Pieza.id
+        ).filter(*filtro_anio).scalar() or 0
+
         gastos_anio = db.session.query(db.func.sum(Gasto.monto)).filter(
             Gasto.fecha >= inicio_anio,
-            Gasto.fecha <= ahora.strftime('%Y-%m-%d')
+            Gasto.fecha <= fin_anio
         ).scalar() or 0
-        
-        stats['ganancia_acumulada_anio'] = ingresos_anio - inversion_piezas_anio - gastos_anio
+
+        stats['ganancia_acumulada_anio'] = (ingresos_anio
+                                            - inversion_piezas_anio
+                                            - gastos_anio)
         stats['config'] = config
         
         return stats

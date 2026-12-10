@@ -39,12 +39,18 @@ def test_upgrade_completo_y_idempotente(tmp_path):
             "SELECT name FROM sqlite_master WHERE type='table'")}
         version = con.execute(
             'SELECT version_num FROM alembic_version').fetchone()[0]
+        indices = {fila[0] for fila in con.execute(
+            "SELECT name FROM sqlite_master WHERE type='index'")}
     finally:
         con.close()
 
     assert 'audit_log' in tablas
     assert 'login_intentos' in tablas
-    assert version == '1d4c5757d9b5'
+
+    assert 'ix_ordenes_estado' in indices
+    assert 'ix_gastos_fecha' in indices
+    assert 'ix_movimientos_inventario_pieza_id' in indices
+    assert version == '68a53bb1b75d'
 
     # Aplicar de nuevo no debe fallar ni cambiar la versión.
     resultado = _flask(env, 'db', 'upgrade')

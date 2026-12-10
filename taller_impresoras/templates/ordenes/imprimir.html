@@ -44,7 +44,7 @@
 
     {# ===== Barra de acciones: SOLO en pantalla (.no-print) ===== #}
     <div class="toolbar-imprimir no-print">
-        <button type="button" class="btn-toolbar btn-print" onclick="window.print()">🖨️ Imprimir</button>
+        <button type="button" class="btn-toolbar btn-print" data-print>🖨️ Imprimir</button>
         <a href="{{ url_for('ordenes.ver', id=orden.id) }}" class="btn-toolbar btn-back">← Volver a la orden</a>
     </div>
 

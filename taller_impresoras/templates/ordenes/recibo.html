@@ -3,7 +3,7 @@
 {% block title %}Imprimir Orden - Taller de Impresoras{% endblock %}
 
 {% block content %}
-<div class="recibo-container" onload="window.print()">
+<div class="recibo-container">
     <!-- Encabezado corporativo -->
     <div class="header-corporativo">
         <div class="header-left">
@@ -174,7 +174,7 @@
     </div>
 
     <div class="no-print acciones">
-        <button onclick="window.print()" class="btn btn-primary btn-lg">🖨️ Imprimir</button>
+        <button data-print class="btn btn-primary btn-lg">🖨️ Imprimir</button>
         <a href="{{ url_for('ordenes.descargar', id=orden.id) }}" class="btn btn-success btn-lg">⬇️ Descargar PDF</a>
         <a href="{{ url_for('ordenes.ver', id=orden.id) }}" class="btn btn-secondary btn-lg">← Volver</a>
     </div>
@@ -678,4 +678,7 @@
     }
 }
 </style>
+<script nonce="{{ csp_nonce }}">
+window.addEventListener('load', function () { window.print(); });
+</script>
 {% endblock %}

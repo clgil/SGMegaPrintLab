@@ -1,5 +1,4 @@
 """Pruebas del servicio transaccional de inventario y su integración."""
-from datetime import date
 
 
 def _editar_orden(client, orden_id, cliente_id, **overrides):
@@ -76,7 +75,6 @@ def test_pieza_nueva_registra_stock_inicial(logged_client, app):
     assert respuesta.status_code == 302
 
     from models import MovimientoInventario, Pieza
-    from services.extensions import db
     with app.app_context():
         pieza = Pieza.query.filter_by(nombre='Rodillo').one()
         assert pieza.cantidad == 4

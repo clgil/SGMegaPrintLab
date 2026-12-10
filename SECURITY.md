@@ -304,6 +304,18 @@ Este proyecto implementa defensas contra:
 
 ## 📝 Changelog de Seguridad
 
+### v1.4.0 - Fase 3: robustez (diciembre 2026)
+
+✅ CSP con nonce por petición; `script-src` ya no usa `'unsafe-inline'`
+✅ Handlers inline (`onclick/onsubmit/onchange/onload`) eliminados de las plantillas
+✅ Respaldos centralizados y verificados; CLI `backup-auto` con retención
+✅ Restauración con verificación posterior y rollback automático ante fallo
+✅ Logging operativo rotativo sin registrar cuerpos ni contraseñas
+✅ CI con `ruff` + `pytest` en todas las ramas y PRs
+✅ Tests de permisos por rol, respaldos, restauración y agregados del dashboard
+✅ Índices en fechas/estados/FKs y agregados del dashboard en SQL
+✅ Eliminados `app_original_backup.py` y la ruta duplicada `auth.configuracion_taller`
+
 ### v1.3.0 - Fases 1 y 2 (diciembre 2026)
 
 ✅ Sin contraseña fija: el admin inicial usa `ADMIN_PASSWORD` o una aleatoria

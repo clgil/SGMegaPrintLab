@@ -1,7 +1,6 @@
 """
 Blueprints del sistema de gestión de taller de impresoras
 """
-from flask import Blueprint
 
 # Importar blueprints
 from routes.auth import auth_bp

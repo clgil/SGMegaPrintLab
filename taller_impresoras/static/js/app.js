@@ -628,3 +628,24 @@ document.addEventListener('submit', function (evento) {
         }
     } catch (e) { /* URL inválida: no bloquear el envío */ }
 }, true);
+
+// Confirmaciones declarativas (sin onsubmit inline, compatible con CSP).
+document.addEventListener('submit', function (evento) {
+    const form = evento.target;
+    if (!form || !form.getAttribute) return;
+    const mensaje = form.getAttribute('data-confirm');
+    if (mensaje && !window.confirm(mensaje)) {
+        evento.preventDefault();
+        evento.stopImmediatePropagation();
+    }
+}, true);
+
+// Botones de impresión declarativos (sin onclick inline).
+document.addEventListener('click', function (evento) {
+    const objetivo = evento.target;
+    if (!objetivo || !objetivo.closest) return;
+    const boton = objetivo.closest('[data-print]');
+    if (!boton) return;
+    evento.preventDefault();
+    window.print();
+});

@@ -103,7 +103,7 @@
                 <div id="lista-piezas">
                     <!-- Se llena dinámicamente con JS -->
                 </div>
-                <button type="button" class="btn btn-sm btn-outline-primary mt-2" onclick="agregarPieza()">
+                <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="btn-agregar-pieza">
                     <i class="fas fa-plus"></i> Agregar Pieza
                 </button>
             </div>
@@ -173,7 +173,7 @@
     </form>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 // Cargar dispositivos cuando se selecciona un cliente
 document.getElementById('cliente_id').addEventListener('change', function() {
     const clienteId = this.value;
@@ -244,7 +244,7 @@ function cargarPiezas() {
                     <td>${pieza.cantidad}</td>
                     <td>$${pieza.costo_unitario.toFixed(2)}</td>
                     <td>$${total.toFixed(2)}</td>
-                    <td><button type="button" class="btn btn-sm btn-danger" onclick="eliminarPieza(${pieza.id})"><i class="fas fa-trash"></i></button></td>
+                    <td><button type="button" class="btn btn-sm btn-danger" data-eliminar-pieza="${pieza.id}"><i class="fas fa-trash"></i></button></td>
                 </tr>`;
             });
             
@@ -287,6 +287,18 @@ function eliminarPieza(id) {
         // Implementar eliminación
     }
 }
+{% endif %}
+
+{% if orden %}
+// Listeners declarativos de piezas (CSP sin 'unsafe-inline').
+const btnAgregarPieza = document.getElementById('btn-agregar-pieza');
+if (btnAgregarPieza) btnAgregarPieza.addEventListener('click', agregarPieza);
+const listaPiezasEl = document.getElementById('lista-piezas');
+if (listaPiezasEl) listaPiezasEl.addEventListener('click', function (evento) {
+    const boton = evento.target.closest('[data-eliminar-pieza]');
+    if (!boton) return;
+    eliminarPieza(parseInt(boton.getAttribute('data-eliminar-pieza'), 10));
+});
 {% endif %}
 </script>
 {% endblock %}

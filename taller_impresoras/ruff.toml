@@ -1,0 +1,22 @@
+# Configuración mínima de Ruff para SGMegaPrintLab.
+# Solo se activan reglas de errores reales (E9) e imports/variables (F) para
+# que el CI detecte fallos sin imponer un estilo que obligue a reformatear
+# todo el proyecto.
+target-version = "py310"
+line-length = 100
+exclude = [
+    "venv",
+    ".venv",
+    "migrations",
+    "static",
+    "instance",
+    "logs",
+]
+
+[lint]
+select = ["E9", "F"]
+ignore = [
+    # Los imports locales dentro de funciones son intencionales en algunas
+    # rutas para evitar ciclos; no es un error de ejecución.
+    "F811",
+]

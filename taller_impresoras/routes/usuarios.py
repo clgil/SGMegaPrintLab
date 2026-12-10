@@ -5,8 +5,6 @@ Adaptado a la realidad cubana - Junio 2026
 Módulo exclusivo para administradores
 """
 from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify
-from flask_login import login_required, current_user
-from werkzeug.security import generate_password_hash
 from models import db, Usuario, Cliente
 from routes.decorators import rol_requerido
 

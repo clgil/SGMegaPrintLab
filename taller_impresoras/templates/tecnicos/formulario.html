@@ -71,7 +71,7 @@
     </form>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 // Validación del formulario
 document.querySelector('form').addEventListener('submit', function(e) {
     const nombre = document.getElementById('nombre').value.trim();

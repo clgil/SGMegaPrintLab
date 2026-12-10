@@ -145,12 +145,12 @@
                                placeholder="Cantidad" value="1" min="0.01" step="0.01">
                     </div>
                     <div class="col-md-2">
-                        <button type="button" class="btn btn-sm btn-outline-primary w-100" onclick="agregarPiezaDesdeSelect()">
+                        <button type="button" class="btn btn-sm btn-outline-primary w-100" id="btn-agregar-pieza">
                             <i class="fas fa-plus"></i> Agregar
                         </button>
                     </div>
                     <div class="col-md-2">
-                        <button type="button" class="btn btn-sm btn-outline-secondary w-100" onclick="agregarPiezaManual()">
+                        <button type="button" class="btn btn-sm btn-outline-secondary w-100" id="btn-agregar-manual">
                             <i class="fas fa-pencil"></i> Otra
                         </button>
                     </div>
@@ -226,7 +226,7 @@
     </form>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 // Variables globales para piezas
 let piezasActuales = [];
 let todasLasPiezas = [];
@@ -340,7 +340,7 @@ function renderizarPiezas() {
             <td>${pieza.cantidad}</td>
             <td>$${pieza.precio.toFixed(2)}</td>
             <td>$${total.toFixed(2)}</td>
-            <td><button type="button" class="btn btn-sm btn-danger" onclick="eliminarPieza(${index})"><i class="fas fa-trash"></i></button></td>
+            <td><button type="button" class="btn btn-sm btn-danger" data-eliminar-pieza="${index}"><i class="fas fa-trash"></i></button></td>
         </tr>`;
     });
     
@@ -462,5 +462,17 @@ function eliminarPieza(index) {
         renderizarPiezas();
     }
 }
+
+// Listeners declarativos de piezas (CSP sin 'unsafe-inline').
+const btnAgregarPieza = document.getElementById('btn-agregar-pieza');
+if (btnAgregarPieza) btnAgregarPieza.addEventListener('click', agregarPiezaDesdeSelect);
+const btnAgregarManual = document.getElementById('btn-agregar-manual');
+if (btnAgregarManual) btnAgregarManual.addEventListener('click', agregarPiezaManual);
+const listaPiezasEl = document.getElementById('lista-piezas');
+if (listaPiezasEl) listaPiezasEl.addEventListener('click', function (evento) {
+    const boton = evento.target.closest('[data-eliminar-pieza]');
+    if (!boton) return;
+    eliminarPieza(parseInt(boton.getAttribute('data-eliminar-pieza'), 10));
+});
 </script>
 {% endblock %}

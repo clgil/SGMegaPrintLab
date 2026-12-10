@@ -21,7 +21,7 @@
             <form method="GET" action="{{ url_for('dashboard') }}" class="row g-3 align-items-end">
                 <div class="col-md-3">
                     <label class="form-label">Período:</label>
-                    <select name="periodo" class="form-select" id="filtroPeriodo" onchange="toggleFechaPersonalizada()">
+                    <select name="periodo" class="form-select" id="filtroPeriodo">
                         <option value="hoy" {% if filtro_periodo == 'hoy' %}selected{% endif %}>Hoy</option>
                         <option value="este_mes" {% if filtro_periodo == 'este_mes' %}selected{% endif %}>Este Mes</option>
                         <option value="este_anio" {% if filtro_periodo == 'este_anio' %}selected{% endif %}>Este Año</option>
@@ -576,7 +576,7 @@
     <!-- Fin vista administrador -->
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 function toggleFechaPersonalizada() {
     var periodo = document.getElementById('filtroPeriodo').value;
     var fechaDivs = document.querySelectorAll('.fecha-personalizada');
@@ -595,5 +595,9 @@ function toggleFechaPersonalizada() {
 document.addEventListener('DOMContentLoaded', function() {
     toggleFechaPersonalizada();
 });
+
+// Listener declarativo del filtro de período.
+const filtroPeriodoEl = document.getElementById('filtroPeriodo');
+if (filtroPeriodoEl) filtroPeriodoEl.addEventListener('change', toggleFechaPersonalizada);
 </script>
 {% endblock %}

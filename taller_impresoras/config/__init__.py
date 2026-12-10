@@ -61,6 +61,12 @@ class Config:
     TRUST_PROXY = os.getenv('TRUST_PROXY', '').strip().lower() in (
         '1', 'true', 'yes', 'si', 'sí')
 
+    # Logging operativo. En producción conviene INFO; DEBUG solo para depurar.
+    LOG_LEVEL = os.getenv('LOG_LEVEL', 'INFO')
+    LOG_TO_FILE = os.getenv('LOG_TO_FILE', '1').strip().lower() not in (
+        '0', 'false', 'no')
+    LOG_FILE = os.getenv('LOG_FILE') or None
+
     @classmethod
     def verify_secret_key(cls, app=None):
         """Comprueba que la SECRET_KEY no sea la de ejemplo.

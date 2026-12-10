@@ -3,7 +3,6 @@ Rutas de gestión de clientes para el Sistema de Gestión de Taller de Impresora
 Adaptado a la realidad cubana - Junio 2026
 """
 from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify
-from flask_login import login_required, current_user
 from models import db, Cliente
 from routes.decorators import rol_requerido
 

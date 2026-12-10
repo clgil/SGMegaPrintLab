@@ -222,7 +222,8 @@ class Dispositivo(db.Model):
     __tablename__ = 'dispositivos'
     
     id = db.Column(db.Integer, primary_key=True)
-    cliente_id = db.Column(db.Integer, db.ForeignKey('clientes.id'), nullable=False)
+    cliente_id = db.Column(db.Integer, db.ForeignKey('clientes.id'),
+                           nullable=False, index=True)
     marca = db.Column(db.Text)
     modelo = db.Column(db.Text)
     numero_serie = db.Column(db.Text)
@@ -319,16 +320,21 @@ class Orden(db.Model):
     numero_orden = db.Column(db.Text, unique=True, nullable=False)
     # Fechas tipadas: db.Date para fechas puras y db.DateTime para marcas de tiempo.
     # SQLAlchemy serializa/deserializa automáticamente contra el TEXT nativo de SQLite.
-    fecha_entrada = db.Column(db.Date, nullable=False, default=date.today)
+    fecha_entrada = db.Column(db.Date, nullable=False, default=date.today,
+                              index=True)
     fecha_prevista = db.Column(db.Date)
-    fecha_entrega = db.Column(db.Date)
-    cliente_id = db.Column(db.Integer, db.ForeignKey('clientes.id'), nullable=False)
-    dispositivo_id = db.Column(db.Integer, db.ForeignKey('dispositivos.id'))
+    fecha_entrega = db.Column(db.Date, index=True)
+    cliente_id = db.Column(db.Integer, db.ForeignKey('clientes.id'),
+                           nullable=False, index=True)
+    dispositivo_id = db.Column(db.Integer, db.ForeignKey('dispositivos.id'),
+                               index=True)
     problema_reportado = db.Column(db.Text)
     diagnostico = db.Column(db.Text)
     estado = db.column_property(
-        db.Column(db.Text, default='Recibido'), active_history=True)
-    tecnico_id = db.Column(db.Integer, db.ForeignKey('tecnicos.id'))
+        db.Column(db.Text, default='Recibido', index=True),
+        active_history=True)
+    tecnico_id = db.Column(db.Integer, db.ForeignKey('tecnicos.id'),
+                           index=True)
     mano_obra_desc = db.Column(db.Text)
     mano_obra_costo = db.column_property(
         db.Column(db.Float, default=0), active_history=True)
@@ -339,7 +345,7 @@ class Orden(db.Model):
     
     # Campos de garantía
     garantia_meses = db.Column(db.Integer, default=0)  # Duración de garantía en meses
-    fecha_fin_garantia = db.Column(db.Date)  # Fecha calculada de fin de garantía
+    fecha_fin_garantia = db.Column(db.Date, index=True)  # Fecha calculada de fin de garantía
     orden_original_id = db.Column(db.Integer, db.ForeignKey('ordenes.id'))  # Para reingresos
     es_reingreso = db.Column(db.Integer, default=0)  # Indica si es reingreso por garantía
     tipo_orden = db.Column(db.Text, default='reparacion')  # reparacion, mantenimiento, garantia
@@ -403,8 +409,10 @@ class OrdenPieza(db.Model):
     __tablename__ = 'orden_piezas'
     
     id = db.Column(db.Integer, primary_key=True)
-    orden_id = db.Column(db.Integer, db.ForeignKey('ordenes.id'), nullable=False)
-    pieza_id = db.Column(db.Integer, db.ForeignKey('piezas.id'), nullable=True)  # Nullable para piezas manuales
+    orden_id = db.Column(db.Integer, db.ForeignKey('ordenes.id'),
+                         nullable=False, index=True)
+    pieza_id = db.Column(db.Integer, db.ForeignKey('piezas.id'),
+                         nullable=True, index=True)  # Nullable para piezas manuales
     cantidad = db.Column(db.Float, nullable=False, default=1)
     precio_unitario = db.Column(db.Float, nullable=False)
     
@@ -420,12 +428,13 @@ class MovimientoInventario(db.Model):
     __tablename__ = 'movimientos_inventario'
     
     id = db.Column(db.Integer, primary_key=True)
-    pieza_id = db.Column(db.Integer, db.ForeignKey('piezas.id'), nullable=False)
+    pieza_id = db.Column(db.Integer, db.ForeignKey('piezas.id'),
+                         nullable=False, index=True)
     tipo = db.Column(db.Text, nullable=False)
     cantidad = db.Column(db.Float, nullable=False)
-    fecha = db.Column(db.Date, nullable=False, default=date.today)
+    fecha = db.Column(db.Date, nullable=False, default=date.today, index=True)
     concepto = db.Column(db.Text)
-    orden_id = db.Column(db.Integer, db.ForeignKey('ordenes.id'))
+    orden_id = db.Column(db.Integer, db.ForeignKey('ordenes.id'), index=True)
     proveedor_id = db.Column(db.Integer, db.ForeignKey('proveedores.id'))  # Proveedor de la entrada
     
     def __repr__(self):
@@ -450,7 +459,7 @@ class Gasto(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     descripcion = db.Column(db.Text, nullable=False)
     monto = db.Column(db.Float, nullable=False)
-    fecha = db.Column(db.Date, nullable=False, default=date.today)
+    fecha = db.Column(db.Date, nullable=False, default=date.today, index=True)
     
     def __repr__(self):
         return f'<Gasto {self.descripcion} - ${self.monto}>'
@@ -474,6 +483,16 @@ class Proveedor(db.Model):
     
     def __repr__(self):
         return f'<Proveedor {self.nombre}>'
+
+
+FRECUENCIAS_CONTRATO = (
+    'semanal',
+    'quincenal',
+    'mensual',
+    'trimestral',
+    'semestral',
+    'anual',
+)
 
 
 class Contrato(db.Model):
@@ -519,25 +538,33 @@ class Contrato(db.Model):
 
         # Hasta la primera visita, la referencia es el inicio del contrato.
         if not isinstance(self.ultima_visita, date):
-            return self.fecha_inicio
+            proxima = self.fecha_inicio
+        else:
+            meses = {
+                'mensual': 1,
+                'trimestral': 3,
+                'semestral': 6,
+                'anual': 12,
+            }.get(self.frecuencia)
+            if meses:
+                ref = datetime(self.ultima_visita.year,
+                               self.ultima_visita.month,
+                               self.ultima_visita.day)
+                proxima = _add_months(ref, meses).date()
+            else:
+                dias = {
+                    'semanal': 7,
+                    'quincenal': 15,
+                }.get(self.frecuencia)
+                if not dias:
+                    # Frecuencia desconocida: no inventar una fecha.
+                    return None
+                proxima = self.ultima_visita + timedelta(days=dias)
 
-        meses = {
-            'mensual': 1,
-            'trimestral': 3,
-            'semestral': 6,
-            'anual': 12,
-        }.get(self.frecuencia)
-        if meses:
-            ref = datetime(self.ultima_visita.year, self.ultima_visita.month,
-                           self.ultima_visita.day)
-            return _add_months(ref, meses).date()
-
-        dias = {
-            'semanal': 7,
-            'quincenal': 15,
-        }.get(self.frecuencia, 30)
-
-        return self.ultima_visita + timedelta(days=dias)
+        # No programar visitas más allá del fin del contrato.
+        if isinstance(self.fecha_fin, date) and proxima > self.fecha_fin:
+            return None
+        return proxima
 
 
 class OrdenNota(db.Model):

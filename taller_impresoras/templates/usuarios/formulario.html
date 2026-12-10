@@ -33,7 +33,7 @@
                         
                         <div class="mb-3">
                             <label for="rol" class="form-label">Rol *</label>
-                            <select class="form-select form-select-lg" id="rol" name="rol" required onchange="toggleClienteField()">
+                            <select class="form-select form-select-lg" id="rol" name="rol" required>
                                 <option value="">Seleccione un rol...</option>
                                 <option value="administrador" {% if usuario and usuario.rol == 'administrador' %}selected{% endif %}>Administrador</option>
                                 <option value="tecnico" {% if usuario and usuario.rol == 'tecnico' %}selected{% endif %}>Técnico</option>
@@ -69,7 +69,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 // Mostrar/ocultar campo de cliente según el rol
 function toggleClienteField() {
     const rol = document.getElementById('rol').value;
@@ -138,5 +138,9 @@ document.getElementById('usuarioForm').addEventListener('submit', function(e) {
         alert('El nombre de usuario ya está en uso. Por favor, elija otro.');
     }
 });
+
+// Listener declarativo (CSP sin 'unsafe-inline').
+const rolSelect = document.getElementById('rol');
+if (rolSelect) rolSelect.addEventListener('change', toggleClienteField);
 </script>
 {% endblock %}

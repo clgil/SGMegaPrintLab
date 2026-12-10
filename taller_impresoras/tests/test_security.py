@@ -62,3 +62,29 @@ def test_login_real_con_token_csrf(app, client, admin):
         assert respuesta.status_code == 302
     finally:
         app.config['WTF_CSRF_ENABLED'] = False
+
+
+def test_csp_usa_nonce_y_no_permite_scripts_inline_sin_nonce(logged_client):
+    import re
+    respuesta = logged_client.get('/')
+    csp = respuesta.headers.get('Content-Security-Policy', '')
+    assert "script-src 'self' 'nonce-" in csp
+    assert "script-src 'self' 'unsafe-inline'" not in csp
+
+    nonce = re.search(r"'nonce-([^']+)'", csp).group(1)
+    html = respuesta.get_data(as_text=True)
+    inline = re.findall(r'<script(?![^>]*\bsrc=)([^>]*)>', html)
+    assert inline, 'el dashboard debe tener scripts inline'
+    for atributos in inline:
+        assert 'nonce="%s"' % nonce in atributos
+
+
+def test_login_tambien_usa_nonce(client):
+    import re
+    respuesta = client.get('/login')
+    csp = respuesta.headers.get('Content-Security-Policy', '')
+    nonce = re.search(r"'nonce-([^']+)'", csp).group(1)
+    html = respuesta.get_data(as_text=True)
+    inline = re.findall(r'<script(?![^>]*\bsrc=)([^>]*)>', html)
+    for atributos in inline:
+        assert 'nonce="%s"' % nonce in atributos

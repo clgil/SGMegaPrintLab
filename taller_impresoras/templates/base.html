@@ -102,7 +102,7 @@
                     <i class="bi bi-file-earmark-text"></i>
                     <span>Contratos</span>
                 </a>
-                <a href="{{ url_for('auth.configuracion_taller') }}" class="mobile-more-item {% if 'configuracion_taller' in (request.endpoint or '') %}active{% endif %}">
+                <a href="{{ url_for('backup.configuracion') }}" class="mobile-more-item {% if request.endpoint == 'backup.configuracion' %}active{% endif %}">
                     <i class="bi bi-gear"></i>
                     <span>Configuración</span>
                 </a>
@@ -277,7 +277,7 @@
             {% endif %}
             {% if current_user.rol == 'administrador' %}
             <li class="nav-item">
-                <a class="nav-link {% if 'configuracion_taller' in (request.endpoint or '') %}active{% endif %}" href="{{ url_for('auth.configuracion_taller') }}">
+                <a class="nav-link {% if request.endpoint == 'backup.configuracion' %}active{% endif %}" href="{{ url_for('backup.configuracion') }}">
                     <i class="bi bi-gear nav-icon"></i>
                     <span class="nav-text">Configuración</span>
                 </a>
@@ -358,9 +358,9 @@
     
     <!-- Rol del usuario para la Command Palette (inyectado desde Jinja2) -->
     {% if current_user.is_authenticated %}
-    <script>window.USER_ROLE = '{{ current_user.rol }}';</script>
+    <script nonce="{{ csp_nonce }}">window.USER_ROLE = '{{ current_user.rol }}';</script>
     {% else %}
-    <script>window.USER_ROLE = '';</script>
+    <script nonce="{{ csp_nonce }}">window.USER_ROLE = '';</script>
     {% endif %}
     
     <!-- Contenido principal -->
@@ -425,7 +425,7 @@
     <script src="{{ url_for('static', filename='js/pwa-install.js') }}"></script>
     
     <!-- Script para navegación móvil (FAB y menú Más opciones) -->
-    <script>
+    <script nonce="{{ csp_nonce }}">
         document.addEventListener('DOMContentLoaded', function() {
             // Menú "Más opciones" en barra superior móvil
             const moreOptionsBtn = document.getElementById('moreOptionsBtn');

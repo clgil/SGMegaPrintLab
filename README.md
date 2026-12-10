@@ -133,6 +133,11 @@ SECRET_KEY=tu-clave-secreta-muy-segura-aqui
 FLASK_ENV=production
 FLASK_DEBUG=False
 DATABASE_URL=sqlite:///taller.db
+# Opcionales
+LOG_LEVEL=INFO
+LOG_TO_FILE=1
+# LOG_FILE=/var/log/sgmegaprintlab/app.log
+TRUST_PROXY=0
 ```
 
 > ⚠️ **Importante**: Nunca haga commit del archivo `.env` real. Use siempre `.env.example` como plantilla.
@@ -255,7 +260,20 @@ DATABASE_URL=sqlite:///taller.db
 1. Navegue al módulo **"Respaldo"** en el menú lateral
 2. Haga clic en **"Crear Respaldo"**
 3. El sistema generará un archivo `taller_backup_YYYYMMDD_HHMMSS.db`
-4. Copie este archivo a una memoria USB para mayor seguridad
+4. El respaldo se verifica con `PRAGMA integrity_check` antes de darlo por bueno
+5. Copie este archivo a una memoria USB para mayor seguridad
+
+### Respaldos automáticos programados
+
+Para no depender de hacerlo a mano, programe el comando (cron o systemd):
+
+```bash
+cd /ruta/a/SGMegaPrintLab/taller_impresoras
+venv/bin/flask --app app backup-auto --retener 30
+```
+
+Crea `taller_auto_backup_*.db` verificados y conserva solo los 30 más
+recientes. Los respaldos manuales no se rotan.
 
 ### Restaurar Respaldo
 
@@ -263,6 +281,9 @@ DATABASE_URL=sqlite:///taller.db
 2. Seleccione **"Restaurar Respaldo"**
 3. Elija el archivo `.db` de respaldo deseado
 4. Confirme la operación (se creará un respaldo automático previo)
+5. Si la restauración no supera la verificación, el sistema recupera
+   automáticamente la base anterior
+6. **Reinicie la aplicación** para descartar conexiones cacheadas
 
 > ⚡ **Consejo**: Realice respaldos regularmente, especialmente antes de actualizaciones o en zonas con inestabilidad eléctrica frecuente.
 
@@ -361,7 +382,20 @@ Ejecutados desde `taller_impresoras/` con el entorno virtual activado:
 | `flask init-db` | Crea los datos iniciales (admin por defecto, configuración tributaria). Ya **no** crea tablas |
 | `flask crear-usuario` | Crea un usuario desde la terminal (útil para restablecer accesos) |
 | `flask purge-audit-log --dias N [--si]` | Purga la bitácora de auditoría más antigua a N días (única vía de borrado) |
+| `flask purge-login-intentos --dias N` | Purga intentos de login antiguos (rate limiting) |
+| `flask backup-auto [--retener N] [--directorio RUTA]` | Crea un respaldo verificado y rota los automáticos |
 | `flask fix-dates [--dry-run]` | Convierte fechas históricas en texto a tipos date/datetime nativos |
+
+### Desarrollo y CI
+
+```bash
+pip install -r requirements-dev.txt
+pytest            # suite completa
+ruff check .      # lint (E9/F)
+```
+
+El workflow de GitHub Actions ejecuta `ruff` y `pytest` en cada rama y pull
+request.
 
 ---
 

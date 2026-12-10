@@ -3,9 +3,9 @@ Rutas de gestión de contratos de mantenimiento para el Sistema de Gestión de T
 Adaptado a la realidad cubana - Junio 2026
 """
 from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify
-from flask_login import login_required
-from models import db, Contrato, Cliente, parsear_fecha_form
-from datetime import date, datetime
+from models import (db, Contrato, Cliente, FRECUENCIAS_CONTRATO,
+                    parsear_fecha_form)
+from datetime import date
 from routes.decorators import rol_requerido
 
 contratos_bp = Blueprint('contratos', __name__, template_folder='../templates')
@@ -56,6 +56,9 @@ def nuevo():
         if not cliente_id or not frecuencia or not fecha_inicio:
             flash('Cliente, frecuencia y fecha de inicio son obligatorios', 'warning')
             return redirect(url_for('contratos.nuevo'))
+        if frecuencia not in FRECUENCIAS_CONTRATO:
+            flash('Frecuencia de mantenimiento no válida', 'danger')
+            return redirect(url_for('contratos.nuevo'))
         
         contrato = Contrato(
             cliente_id=cliente_id,
@@ -71,11 +74,11 @@ def nuevo():
         db.session.add(contrato)
         db.session.commit()
         
-        flash(f'Contrato de mantenimiento creado correctamente', 'success')
+        flash('Contrato de mantenimiento creado correctamente', 'success')
         return redirect(url_for('contratos.index'))
     
     clientes = Cliente.query.filter_by(activo=1).order_by(Cliente.nombre).all()
-    frecuencias = ['semanal', 'quincenal', 'mensual', 'trimestral', 'semestral', 'anual']
+    frecuencias = FRECUENCIAS_CONTRATO
     
     return render_template('contratos/formulario.html', 
                          contrato=None, 
@@ -93,7 +96,11 @@ def editar(id):
     if request.method == 'POST':
         contrato.cliente_id = request.form.get('cliente_id')
         contrato.descripcion = request.form.get('descripcion')
-        contrato.frecuencia = request.form.get('frecuencia')
+        frecuencia = request.form.get('frecuencia')
+        if frecuencia not in FRECUENCIAS_CONTRATO:
+            flash('Frecuencia de mantenimiento no válida', 'danger')
+            return redirect(url_for('contratos.editar', id=id))
+        contrato.frecuencia = frecuencia
         # Parseo validado: inputs type=date -> objetos date nativos (nunca strings crudos)
         try:
             contrato.fecha_inicio = parsear_fecha_form(request.form.get('fecha_inicio'), tipo='date')
@@ -106,11 +113,11 @@ def editar(id):
         
         db.session.commit()
         
-        flash(f'Contrato actualizado correctamente', 'success')
+        flash('Contrato actualizado correctamente', 'success')
         return redirect(url_for('contratos.index'))
     
     clientes = Cliente.query.filter_by(activo=1).order_by(Cliente.nombre).all()
-    frecuencias = ['semanal', 'quincenal', 'mensual', 'trimestral', 'semestral', 'anual']
+    frecuencias = FRECUENCIAS_CONTRATO
     
     return render_template('contratos/formulario.html', 
                          contrato=contrato, 

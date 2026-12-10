@@ -3,7 +3,6 @@ Rutas de gestión de dispositivos (impresoras) para el Sistema de Gestión de Ta
 Adaptado a la realidad cubana - Junio 2026
 """
 from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify
-from flask_login import login_required
 from models import db, Dispositivo, Cliente
 from routes.decorators import rol_requerido
 

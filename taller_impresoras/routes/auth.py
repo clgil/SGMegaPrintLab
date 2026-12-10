@@ -5,12 +5,11 @@ Adaptado a la realidad cubana - Junio 2026
 import re
 from urllib.parse import urlsplit
 
-from flask import Blueprint, render_template, redirect, url_for, flash, request
+from flask import (Blueprint, current_app, flash, redirect, render_template,
+                   request, url_for)
 from flask_login import login_user, logout_user, login_required, current_user
 from models import db, Usuario, Cliente
-from werkzeug.security import generate_password_hash
-from routes.decorators import rol_requerido
-from routes.validators import PasswordValidator, UsernameValidator, EmailValidator
+from routes.validators import PasswordValidator, UsernameValidator
 from services.rate_limit_service import (
     esta_bloqueado as _esta_bloqueado,
     registrar_fallo as _registrar_fallo,
@@ -58,6 +57,9 @@ def login():
         clave = _clave_intento()
 
         if _esta_bloqueado(clave):
+            current_app.logger.warning(
+                'Login bloqueado por rate limit usuario=%s ip=%s',
+                usuario or '-', request.remote_addr or '-')
             flash('Demasiados intentos fallidos. Espere unos minutos e intente de nuevo.', 'danger')
             return render_template('login.html'), 429
 
@@ -72,12 +74,18 @@ def login():
         credenciales_ok = bool(user and user.activo == 1 and user.check_password(password))
         if not credenciales_ok:
             _registrar_fallo(clave)
+            current_app.logger.warning(
+                'Login fallido usuario=%s ip=%s',
+                usuario or '-', request.remote_addr or '-')
             flash('Usuario o contraseña incorrectos, o cuenta no disponible.', 'danger')
             return render_template('login.html')
 
         # Login exitoso
         _limpiar_intentos(clave)
         login_user(user)
+        current_app.logger.info(
+            'Login correcto usuario=%s ip=%s',
+            user.usuario, request.remote_addr or '-')
         from flask import session
         session['user_rol'] = user.rol
 
@@ -229,71 +237,3 @@ def cambiar_password():
     
     password_requirements = PasswordValidator.get_requirements()
     return render_template('auth/cambiar_password.html', password_requirements=password_requirements)
-
-
-@auth_bp.route('/configuracion_taller', methods=['GET', 'POST'])
-@rol_requerido(['administrador'])
-def configuracion_taller():
-    """Configuración de datos del taller (acceso directo para el administrador)"""
-    from models import Configuracion
-    import uuid
-    import os
-    
-    if request.method == 'POST':
-        # Actualizar configuración de texto
-        config_vals = {
-            'nombre_taller': request.form.get('nombre_taller'),
-            'direccion_taller': request.form.get('direccion_taller'),
-            'telefono_taller': request.form.get('telefono_taller'),
-            'email_taller': request.form.get('email_taller'),
-            'nit_taller': request.form.get('nit_taller'),
-            'responsable_taller': request.form.get('responsable_taller')
-        }
-        
-        for clave, valor in config_vals.items():
-            config = db.session.get(Configuracion, clave)
-            if not config:
-                config = Configuracion(clave=clave, valor=valor)
-                db.session.add(config)
-            else:
-                config.valor = valor
-        
-        # Manejar subida del logotipo
-        if 'logotipo' in request.files:
-            archivo_logotipo = request.files['logotipo']
-            if archivo_logotipo and archivo_logotipo.filename != '':
-                # Verificar que sea una imagen válida
-                if archivo_logotipo.filename.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.svg')):
-                    # Crear directorio de uploads si no existe
-                    upload_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'static', 'uploads')
-                    os.makedirs(upload_dir, exist_ok=True)
-                    
-                    # Guardar el archivo con un nombre único
-                    extension = archivo_logotipo.filename.rsplit('.', 1)[1].lower()
-                    nombre_archivo = f'logotipo_taller_{uuid.uuid4().hex}.{extension}'
-                    ruta_archivo = os.path.join(upload_dir, nombre_archivo)
-                    
-                    archivo_logotipo.save(ruta_archivo)
-                    
-                    # Guardar la ruta relativa en la configuración
-                    ruta_relativa = f'static/uploads/{nombre_archivo}'
-                    config_logo = db.session.get(Configuracion, 'logotipo_taller')
-                    if not config_logo:
-                        config_logo = Configuracion(clave='logotipo_taller', valor=ruta_relativa)
-                        db.session.add(config_logo)
-                    else:
-                        config_logo.valor = ruta_relativa
-                    
-                    flash(f'Logotipo subido correctamente: {archivo_logotipo.filename}', 'success')
-        
-        db.session.commit()
-        
-        flash('Configuración actualizada correctamente', 'success')
-        return redirect(url_for('auth.configuracion_taller'))
-    
-    # Cargar configuración actual
-    config = {}
-    for c in Configuracion.query.all():
-        config[c.clave] = c.valor
-    
-    return render_template('backup/configuracion.html', config=config)

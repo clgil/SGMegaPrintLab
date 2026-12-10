@@ -5,22 +5,21 @@ Adaptado a la realidad cubana - Junio 2026
 Punto de entrada de la aplicación Flask
 """
 import os
+import secrets
 import click
-from flask import Flask, render_template, redirect, url_for, flash, request
+from flask import (Flask, g, render_template, request)
 from flask_login import login_required, current_user
-from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import date, datetime
 
 # Importar configuración
 from config import config
-from services.extensions import db, login_manager, migrate, init_extensions
+from services.extensions import db, login_manager, init_extensions
 from flask_wtf.csrf import CSRFError
 
 # Importar modelos después de inicializar db
-from models import Usuario, Cliente, Dispositivo, Tecnico, CategoriaPieza, Pieza, Orden, OrdenPieza, MovimientoInventario, Configuracion, Gasto, Proveedor, Contrato, OrdenNota, AuditLog
+from models import Usuario, Dispositivo, Tecnico, Pieza, Orden, Configuracion, AuditLog
 
 # Re-exportar el parser desde models para mantener una única implementación
-from models import parsear_fecha_form as parsear_datetime_form
 
 
 def create_app(config_name=None):
@@ -45,6 +44,10 @@ def create_app(config_name=None):
     # migrate.init_app() se ejecuta dentro de init_extensions: los comandos
     # `flask db init | migrate | upgrade | downgrade` quedan disponibles.
     init_extensions(app)
+
+    # Logging operativo (consola + archivo rotativo + una línea por petición).
+    from utils.logging_config import configurar_logging
+    configurar_logging(app)
     
     # Registrar blueprints
     from routes import register_blueprints
@@ -65,13 +68,13 @@ def create_app(config_name=None):
     @app.context_processor
     def inject_configuracion_taller():
         """Inyecta la configuración del taller en todas las plantillas"""
-        from models import Configuracion
         config = {}
         try:
             for c in Configuracion.query.all():
                 config[c.clave] = c.valor
-        except:
-            pass  # Si falla, usar config vacía
+        except Exception as exc:
+            # La configuración es opcional: nunca debe romper el render.
+            app.logger.warning('No se pudo cargar la configuración: %s', exc)
         return {'config_taller': config}
 
     # Helpers de fechas disponibles en TODAS las plantillas sin pasarlos por render_template
@@ -104,24 +107,32 @@ def create_app(config_name=None):
         from werkzeug.middleware.proxy_fix import ProxyFix
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
-    # Cabeceras de seguridad. La CSP mantiene 'unsafe-inline' porque las
-    # plantillas usan estilos/scripts inline, pero bloquea objetos, bases
-    # externas, formularios a otros dominios y el encuadre del sitio.
-    csp = (
-        "default-src 'self'; "
-        "img-src 'self' data: blob:; "
-        "style-src 'self' 'unsafe-inline'; "
-        "script-src 'self' 'unsafe-inline'; "
-        "font-src 'self' data:; "
-        "connect-src 'self'; "
-        "object-src 'none'; "
-        "base-uri 'self'; "
-        "form-action 'self'; "
-        "frame-ancestors 'none'"
-    )
+    # Nonce por petición para autorizar únicamente nuestros <script> inline.
+    # Así la CSP puede prescindir de 'unsafe-inline' en scripts (los estilos
+    # inline se mantienen permitidos; su riesgo de XSS es mucho menor).
+    @app.before_request
+    def _generar_nonce_csp():
+        g.csp_nonce = secrets.token_urlsafe(16)
+
+    @app.context_processor
+    def inject_csp_nonce():
+        return {'csp_nonce': getattr(g, 'csp_nonce', '')}
 
     @app.after_request
     def _cabeceras_seguridad(response):
+        nonce = getattr(g, 'csp_nonce', '')
+        csp = (
+            "default-src 'self'; "
+            "img-src 'self' data: blob:; "
+            "style-src 'self' 'unsafe-inline'; "
+            f"script-src 'self' 'nonce-{nonce}'; "
+            "font-src 'self' data:; "
+            "connect-src 'self'; "
+            "object-src 'none'; "
+            "base-uri 'self'; "
+            "form-action 'self'; "
+            "frame-ancestors 'none'"
+        )
         response.headers.setdefault('X-Content-Type-Options', 'nosniff')
         response.headers.setdefault('X-Frame-Options', 'DENY')
         response.headers.setdefault('Referrer-Policy', 'same-origin')
@@ -354,7 +365,7 @@ def register_cli_commands(app):
         que las futuras versiones del software puedan evolucionar el esquema
         SIN perder los datos existentes de los talleres.
         """
-        from models import db, Usuario, Cliente, Dispositivo, Tecnico, CategoriaPieza, Pieza, Configuracion
+        from models import db, Usuario
         
         # Verificar que el esquema ya fue creado por las migraciones
         from sqlalchemy import inspect
@@ -437,7 +448,6 @@ def register_cli_commands(app):
         rastros por HTTP; necesitaría acceso al sistema de archivos/servidor.
         """
         from datetime import timedelta
-        from models import AuditLog
         corte = datetime.now() - timedelta(days=dias)
         antiguos = AuditLog.query.filter(AuditLog.timestamp < corte).count()
         if antiguos == 0:
@@ -460,6 +470,39 @@ def register_cli_commands(app):
         from services.rate_limit_service import purgar_antiguos
         eliminados = purgar_antiguos(dias)
         click.echo(f'✓ Intentos de login eliminados: {eliminados} (retención {dias} días).')
+
+    @app.cli.command('backup-auto')
+    @click.option('--retener', default=30, type=click.IntRange(min=1),
+                  show_default=True,
+                  help='Cantidad de respaldos automáticos a conservar')
+    @click.option('--directorio', default=None,
+                  help='Directorio destino (por defecto taller_impresoras/backup)')
+    def backup_auto_command(retener, directorio):
+        """Crea un respaldo verificado y rota los antiguos (cron/systemd).
+
+        Pensado para ejecutarse desatendido: valida la copia con
+        ``PRAGMA integrity_check`` y elimina los respaldos automáticos más
+        antiguos. No toca los respaldos manuales creados desde la interfaz.
+        """
+        from services.backup_service import (PREFIJO_AUTO, crear_backup,
+                                             purgar_backups)
+        database = db.engine.url.database
+        if not database or database == ':memory:':
+            raise click.ClickException(
+                'backup-auto requiere una base SQLite en archivo.')
+        db_path = os.path.abspath(database)
+        destino = (os.path.abspath(directorio) if directorio
+                   else os.path.join(app.root_path, 'backup'))
+        try:
+            ruta = crear_backup(db_path, destino, prefijo=PREFIJO_AUTO)
+            eliminados = purgar_backups(
+                destino, retener, prefijos=(PREFIJO_AUTO,))
+        except (ValueError, RuntimeError, OSError) as exc:
+            raise click.ClickException(str(exc))
+        click.echo(f'✓ Respaldo verificado: {ruta}')
+        click.echo(
+            f'✓ Retención {retener}: {len(eliminados)} respaldo(s) '
+            'automático(s) antiguo(s) eliminado(s).')
 
     @app.cli.command('crear-usuario')
     @click.option('--nombre', prompt='Nombre del usuario', help='Nombre completo del usuario')

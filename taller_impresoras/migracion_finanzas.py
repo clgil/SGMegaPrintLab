@@ -17,7 +17,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from app import app, db
-from models import Configuracion, Gasto
+from models import Configuracion
 
 def ejecutar_migracion():
     """Ejecuta todas las migraciones necesarias"""
