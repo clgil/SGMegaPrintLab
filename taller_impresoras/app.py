@@ -97,15 +97,44 @@ def create_app(config_name=None):
     app.template_filter('fecha_input')(fecha_input)
     app.template_filter('datetime_input')(datetime_input)
 
-    # Cabeceras de seguridad básicas (defensa en profundidad). No se fija CSP
-    # todavía porque las plantillas usan scripts/estilos inline; se puede
-    # endurecer en la fase 2.
+    # Detrás de un proxy inverso (Nginx, Caddy) hay que confiar en las
+    # cabeceras X-Forwarded-* para obtener IP/esquema reales. Desactivado por
+    # defecto para que nadie pueda falsear la IP desde Internet.
+    if app.config.get('TRUST_PROXY'):
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+    # Cabeceras de seguridad. La CSP mantiene 'unsafe-inline' porque las
+    # plantillas usan estilos/scripts inline, pero bloquea objetos, bases
+    # externas, formularios a otros dominios y el encuadre del sitio.
+    csp = (
+        "default-src 'self'; "
+        "img-src 'self' data: blob:; "
+        "style-src 'self' 'unsafe-inline'; "
+        "script-src 'self' 'unsafe-inline'; "
+        "font-src 'self' data:; "
+        "connect-src 'self'; "
+        "object-src 'none'; "
+        "base-uri 'self'; "
+        "form-action 'self'; "
+        "frame-ancestors 'none'"
+    )
+
     @app.after_request
     def _cabeceras_seguridad(response):
         response.headers.setdefault('X-Content-Type-Options', 'nosniff')
         response.headers.setdefault('X-Frame-Options', 'DENY')
         response.headers.setdefault('Referrer-Policy', 'same-origin')
         response.headers.setdefault('Permissions-Policy', 'geolocation=(), microphone=()')
+        response.headers.setdefault('Content-Security-Policy', csp)
+
+        # El HTML autenticado nunca debe quedar en cachés compartidas ni en
+        # el Service Worker (evita mostrar datos de otro usuario al cerrar
+        # sesión). Los estáticos conservan su caché normal.
+        if request.endpoint != 'static' and \
+                'text/html' in response.headers.get('Content-Type', ''):
+            response.headers['Cache-Control'] = 'no-store, private'
+            response.headers['Pragma'] = 'no-cache'
         return response
 
     return app
@@ -422,6 +451,15 @@ def register_cli_commands(app):
         AuditLog.query.filter(AuditLog.timestamp < corte).delete()
         db.session.commit()
         click.echo(f'✓ Purga completa: {antiguos} registro(s) eliminados (retención {dias} días).')
+
+    @app.cli.command('purge-login-intentos')
+    @click.option('--dias', default=2, type=int,
+                  help='Eliminar intentos de login más antiguos que N días (defecto: 2)')
+    def purge_login_intentos_command(dias):
+        """Purga la tabla de intentos de login (mantenimiento)."""
+        from services.rate_limit_service import purgar_antiguos
+        eliminados = purgar_antiguos(dias)
+        click.echo(f'✓ Intentos de login eliminados: {eliminados} (retención {dias} días).')
 
     @app.cli.command('crear-usuario')
     @click.option('--nombre', prompt='Nombre del usuario', help='Nombre completo del usuario')

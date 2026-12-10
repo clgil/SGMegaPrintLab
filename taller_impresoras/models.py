@@ -129,8 +129,10 @@ class Usuario(UserMixin, db.Model):
     nombre = db.Column(db.Text, nullable=False)
     usuario = db.Column(db.Text, unique=True, nullable=False)
     password_hash = db.Column(db.Text, nullable=False)
-    rol = db.Column(db.Text, default='administrador')
-    activo = db.Column(db.Integer, default=1)
+    rol = db.column_property(
+        db.Column(db.Text, default='administrador'), active_history=True)
+    activo = db.column_property(
+        db.Column(db.Integer, default=1), active_history=True)
     cliente_id = db.Column(db.Integer, db.ForeignKey('clientes.id'), nullable=True)
     
     # Relación con Cliente (solo para usuarios con rol 'cliente')
@@ -167,6 +169,25 @@ class Usuario(UserMixin, db.Model):
     def es_administrador(self):
         """Verifica si el usuario tiene rol de administrador"""
         return self.rol == 'administrador'
+
+
+class IntentoLogin(db.Model):
+    """Registro persistente de intentos de inicio de sesión fallidos.
+
+    Se usa para limitar la fuerza bruta de forma consistente entre varios
+    procesos/workers (a diferencia del contador en memoria de la Fase 1).
+    Nunca almacena contraseñas ni hashes: solo la clave IP+usuario y la fecha.
+    """
+    __tablename__ = 'login_intentos'
+
+    id = db.Column(db.Integer, primary_key=True)
+    clave = db.Column(db.Text, nullable=False, index=True)
+    exito = db.Column(db.Integer, nullable=False, default=0)
+    fecha = db.Column(db.DateTime, nullable=False, default=datetime.now,
+                      index=True)
+
+    def __repr__(self):
+        return f'<IntentoLogin {self.clave} {self.fecha}>'
 
 
 class Cliente(db.Model):
@@ -256,11 +277,17 @@ class Pieza(db.Model):
     categoria_id = db.Column(db.Integer, db.ForeignKey('categorias_piezas.id'))
     codigo_interno = db.Column(db.Text)
     modelos_compatibles = db.Column(db.Text)
-    cantidad = db.Column(db.Float, default=0)
+    # active_history=True conserva el valor anterior en la AttributeHistory
+    # incluso si el objeto estaba expirado: la auditoría puede registrar
+    # old_values fiables en stock y precios (campos sensibles a fraude).
+    cantidad = db.column_property(
+        db.Column(db.Float, default=0), active_history=True)
     cantidad_minima = db.Column(db.Float, default=1)
     unidad = db.Column(db.Text, default='unidad')
-    precio_costo = db.Column(db.Float, default=0)
-    precio_venta = db.Column(db.Float, default=0)
+    precio_costo = db.column_property(
+        db.Column(db.Float, default=0), active_history=True)
+    precio_venta = db.column_property(
+        db.Column(db.Float, default=0), active_history=True)
     proveedor = db.Column(db.Text)  # Campo de texto legacy (respaldo)
     proveedor_id = db.Column(db.Integer, db.ForeignKey('proveedores.id'))  # Nueva relación
     
@@ -299,11 +326,14 @@ class Orden(db.Model):
     dispositivo_id = db.Column(db.Integer, db.ForeignKey('dispositivos.id'))
     problema_reportado = db.Column(db.Text)
     diagnostico = db.Column(db.Text)
-    estado = db.Column(db.Text, default='Recibido')
+    estado = db.column_property(
+        db.Column(db.Text, default='Recibido'), active_history=True)
     tecnico_id = db.Column(db.Integer, db.ForeignKey('tecnicos.id'))
     mano_obra_desc = db.Column(db.Text)
-    mano_obra_costo = db.Column(db.Float, default=0)
-    costo_total = db.Column(db.Float, default=0)
+    mano_obra_costo = db.column_property(
+        db.Column(db.Float, default=0), active_history=True)
+    costo_total = db.column_property(
+        db.Column(db.Float, default=0), active_history=True)
     notas_internas = db.Column(db.Text)
     notas_cliente = db.Column(db.Text)
     
@@ -320,7 +350,7 @@ class Orden(db.Model):
     
     # Relaciones
     piezas_usadas = db.relationship('OrdenPieza', backref='orden', lazy=True, cascade='all, delete-orphan')
-    notas = db.relationship('OrdenNota', backref='orden', lazy=True, order_by='OrdenNota.fecha_hora.desc()')
+    notas = db.relationship('OrdenNota', backref='orden', lazy=True, order_by='OrdenNota.fecha_hora.desc()', cascade='all, delete-orphan')
     orden_original = db.relationship('Orden', remote_side=[id], backref='reingresos')
     
     def __repr__(self):
@@ -456,10 +486,12 @@ class Contrato(db.Model):
     frecuencia = db.Column(db.Text, nullable=False)  # semanal, quincenal, mensual, trimestral, semestral, anual
     fecha_inicio = db.Column(db.Date, nullable=False)
     fecha_fin = db.Column(db.Date)
-    activo = db.Column(db.Integer, default=1)
+    activo = db.column_property(
+        db.Column(db.Integer, default=1), active_history=True)
     precio_mantenimiento = db.Column(db.Float, default=0)
     dispositivos_cubiertos = db.Column(db.Integer, default=1)
-    ultima_visita = db.Column(db.Date)
+    ultima_visita = db.column_property(
+        db.Column(db.Date), active_history=True)
     
     # Relación con cliente
     cliente = db.relationship('Cliente', backref='contratos')
@@ -471,22 +503,40 @@ class Contrato(db.Model):
         """Calcula la fecha de la próxima visita según la frecuencia.
 
         Opera con objetos date nativos (columnas db.Date), sin strptime.
-        Devuelve un objeto date (Jinja2 lo renderiza como 'YYYY-MM-DD' y
-        las comparaciones del dashboard funcionan directamente).
+        Devuelve un objeto date o ``None`` si el contrato no está activo,
+        ya venció o no tiene fecha de inicio válida.
+
+        Para frecuencias mensuales/trimestrales/... se usan meses de
+        calendario (no bloques de 30 días), que es lo que espera el taller.
         """
         from datetime import timedelta
+        if not self.activo:
+            return None
+        if not isinstance(self.fecha_inicio, date):
+            return None
+        if isinstance(self.fecha_fin, date) and self.fecha_fin < date.today():
+            return None
+
+        # Hasta la primera visita, la referencia es el inicio del contrato.
         if not isinstance(self.ultima_visita, date):
             return self.fecha_inicio
-        
+
+        meses = {
+            'mensual': 1,
+            'trimestral': 3,
+            'semestral': 6,
+            'anual': 12,
+        }.get(self.frecuencia)
+        if meses:
+            ref = datetime(self.ultima_visita.year, self.ultima_visita.month,
+                           self.ultima_visita.day)
+            return _add_months(ref, meses).date()
+
         dias = {
             'semanal': 7,
             'quincenal': 15,
-            'mensual': 30,
-            'trimestral': 90,
-            'semestral': 180,
-            'anual': 365
         }.get(self.frecuencia, 30)
-        
+
         return self.ultima_visita + timedelta(days=dias)
 
 
@@ -533,13 +583,13 @@ class AuditLog(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=True)
-    username = db.Column(db.Text)                    # copia del login al momento del cambio
+    username = db.Column(db.Text, index=True)        # copia del login al momento del cambio
     action = db.Column(db.Text, nullable=False)      # CREATE | UPDATE | DELETE
-    table_name = db.Column(db.Text, nullable=False)  # tabla afectada (p.ej. 'ordenes')
+    table_name = db.Column(db.Text, nullable=False, index=True)  # tabla afectada (p.ej. 'ordenes')
     record_id = db.Column(db.Text)                   # PK del registro (texto: soporta PK compuestas)
     old_values = db.Column(db.Text)                  # JSON valores anteriores (UPDATE/DELETE)
     new_values = db.Column(db.Text)                  # JSON valores nuevos (CREATE/UPDATE)
-    timestamp = db.Column(db.DateTime, nullable=False, default=datetime.now)
+    timestamp = db.Column(db.DateTime, nullable=False, default=datetime.now, index=True)
     ip_address = db.Column(db.Text)
 
     def __repr__(self):

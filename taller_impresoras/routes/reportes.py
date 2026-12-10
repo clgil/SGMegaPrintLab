@@ -94,9 +94,9 @@ def gastos():
         flash('Gasto registrado correctamente', 'success')
         return redirect(url_for('reportes.gastos'))
     
-    # Listar gastos (últimos 50)
+    # Listar gastos (últimos 50) y total real de TODOS los gastos.
     gastos_lista = Gasto.query.order_by(Gasto.fecha.desc()).limit(50).all()
-    total_gastos = sum(g.monto for g in gastos_lista)
+    total_gastos = db.session.query(db.func.sum(Gasto.monto)).scalar() or 0
     fecha_actual = date.today().isoformat()  # valor por defecto para <input type=date>
     
     return render_template('reportes/gastos.html', gastos=gastos_lista, total_gastos=total_gastos, fecha_actual=fecha_actual)

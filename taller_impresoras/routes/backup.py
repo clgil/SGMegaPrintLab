@@ -284,15 +284,18 @@ def configuracion():
             else:
                 config.valor = valor
 
-        # Subida de logotipo: solo raster (sin SVG, que puede ejecutar JS).
+        # Subida de logotipo: solo raster (sin SVG, que puede ejecutar JS) y
+        # validando el contenido real, no solo la extensión.
         if 'logotipo' in request.files:
             archivo_logotipo = request.files['logotipo']
             if archivo_logotipo and archivo_logotipo.filename != '':
-                if archivo_logotipo.filename.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.webp')):
+                from utils.uploads import validar_imagen
+                valido, extension, mensaje = validar_imagen(
+                    archivo_logotipo.stream, archivo_logotipo.filename)
+                if valido:
                     import uuid
                     upload_dir = os.path.join(current_app.root_path, 'static', 'uploads')
                     os.makedirs(upload_dir, exist_ok=True)
-                    extension = archivo_logotipo.filename.rsplit('.', 1)[1].lower()
                     nombre_archivo = f'logotipo_taller_{uuid.uuid4().hex}.{extension}'
                     archivo_logotipo.save(os.path.join(upload_dir, nombre_archivo))
 
@@ -304,7 +307,7 @@ def configuracion():
                         config_logo.valor = ruta_relativa
                     flash(f'Logotipo subido correctamente: {archivo_logotipo.filename}', 'success')
                 else:
-                    flash('Formato de logotipo no permitido (use PNG/JPG/GIF/WebP).', 'warning')
+                    flash(mensaje, 'warning')
 
         db.session.commit()
         flash('Configuración actualizada correctamente', 'success')

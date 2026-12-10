@@ -51,9 +51,15 @@ class Config:
     REMEMBER_COOKIE_SAMESITE = 'Lax'
     REMEMBER_COOKIE_SECURE = False      # se activa en ProductionConfig
 
-    # CSRF (Flask-WTF). 8 horas permiten formularios abiertos durante una jornada.
-    WTF_CSRF_TIME_LIMIT = timedelta(hours=8)
+    # CSRF (Flask-WTF). 8 horas permiten formularios abiertos durante una
+    # jornada. Debe ser un entero en SEGUNDOS: Flask-WTF lo pasa a
+    # itsdangerous como max_age y un timedelta provoca TypeError.
+    WTF_CSRF_TIME_LIMIT = 8 * 60 * 60
     WTF_CSRF_SSL_STRICT = True
+
+    # Confiar en X-Forwarded-* solo cuando hay un proxy inverso delante.
+    TRUST_PROXY = os.getenv('TRUST_PROXY', '').strip().lower() in (
+        '1', 'true', 'yes', 'si', 'sí')
 
     @classmethod
     def verify_secret_key(cls, app=None):

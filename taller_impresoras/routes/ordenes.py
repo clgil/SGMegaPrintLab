@@ -5,13 +5,19 @@ Adaptado a la realidad cubana - Junio 2026
 Este es el módulo principal del sistema, maneja el ciclo completo de las órdenes
 """
 from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify, send_file
-from flask_login import login_required, current_user
-from models import db, Orden, Cliente, Dispositivo, Tecnico, Pieza, OrdenPieza, MovimientoInventario
+from models import db, Orden, Cliente, Dispositivo, Tecnico, Pieza
 from models import parsear_fecha_form, fecha_input, datetime_input
 from datetime import date, datetime
 from routes.decorators import rol_requerido
 import json
 from sqlalchemy.exc import IntegrityError
+from services.inventario_service import (consumir_piezas_orden,
+                                         devolver_piezas_orden,
+                                         preparar_eliminacion_orden,
+                                         StockInsuficiente)
+from services.orden_estado_service import (descripcion_transicion,
+                                           estados_permitidos,
+                                           transicion_valida)
 
 ordenes_bp = Blueprint('ordenes', __name__, template_folder='../templates')
 
@@ -85,15 +91,27 @@ def index():
 def nuevo():
     """Crear nueva orden de reparación"""
     if request.method == 'POST':
-        cliente_id = request.form.get('cliente_id')
-        dispositivo_id = request.form.get('dispositivo_id') if request.form.get('dispositivo_id') else None
+        cliente_id = request.form.get('cliente_id', type=int)
+        dispositivo_id = request.form.get('dispositivo_id', type=int)
         problema_reportado = request.form.get('problema_reportado')
-        tecnico_id = request.form.get('tecnico_id') if request.form.get('tecnico_id') else None
+        tecnico_id = request.form.get('tecnico_id', type=int)
         notas_cliente = request.form.get('notas_cliente')
         
-        if not cliente_id or not problema_reportado:
-            flash('El cliente y el problema reportado son obligatorios', 'warning')
+        if not cliente_id or db.session.get(Cliente, cliente_id) is None:
+            flash('Debe seleccionar un cliente válido', 'warning')
             return redirect(url_for('ordenes.nuevo'))
+        if not problema_reportado:
+            flash('El problema reportado es obligatorio', 'warning')
+            return redirect(url_for('ordenes.nuevo'))
+
+        if dispositivo_id:
+            dispositivo = db.session.get(Dispositivo, dispositivo_id)
+            if dispositivo is None or dispositivo.cliente_id != cliente_id:
+                flash('El dispositivo seleccionado no pertenece al cliente', 'danger')
+                return redirect(url_for('ordenes.nuevo'))
+
+        if tecnico_id and db.session.get(Tecnico, tecnico_id) is None:
+            tecnico_id = None
         
         # Parsear el input <input type="date"> a objeto date nativo
         try:
@@ -178,6 +196,12 @@ def editar(id):
         nuevo_estado = request.form.get('estado')
         if nuevo_estado not in ESTADOS_VALIDOS:
             flash('Estado de orden no valido', 'danger')
+            return redirect(url_for('ordenes.editar', id=orden.id))
+
+        # Lista blanca + máquina de estados: evita saltos incoherentes
+        # (p. ej. Recibido -> Entregado) y cambios desde estados terminales.
+        if not transicion_valida(estado_anterior, nuevo_estado):
+            flash(descripcion_transicion(estado_anterior, nuevo_estado), 'danger')
             return redirect(url_for('ordenes.editar', id=orden.id))
 
         dispositivo_id = request.form.get('dispositivo_id', type=int)
@@ -266,70 +290,30 @@ def editar(id):
             orden.activar_garantia_desde_entrega()
 
         # PASO 5: Devolver al stock las piezas anteriores (una sola vez).
-        for op in list(orden.piezas_usadas):
-            if op.pieza_id:
-                pieza = db.session.get(Pieza, op.pieza_id)
-                if pieza:
-                    pieza.cantidad += op.cantidad
-                    db.session.add(MovimientoInventario(
-                        pieza_id=pieza.id,
-                        tipo='entrada',
-                        cantidad=op.cantidad,
-                        concepto='Devolucion por edicion - Orden ' + str(orden.numero_orden),
-                        orden_id=orden.id,
-                        fecha=date.today()
-                    ))
-            db.session.delete(op)
-        db.session.flush()
+        devolver_piezas_orden(orden, 'Devolucion por edicion')
 
         # PASO 6: Si la orden queda cancelada, NO se re-descuentan piezas.
         total_piezas = 0.0
         if nuevo_estado != 'Cancelado':
-            # Validar stock DESPUES de haber devuelto las piezas anteriores.
-            errores_stock = []
-            for pid, cantidad, _precio in piezas_norm:
-                if pid is None:
-                    continue
-                pieza = db.session.get(Pieza, pid)
-                if pieza and cantidad > pieza.cantidad:
-                    errores_stock.append(
-                        'Pieza "' + pieza.nombre + '": solicitado ' + str(cantidad) +
-                        ' > stock ' + str(pieza.cantidad)
-                    )
-            if errores_stock:
+            try:
+                # Valida stock DESPUÉS de haber devuelto las piezas anteriores
+                # y descuenta/registra movimientos de forma atómica.
+                total_piezas = consumir_piezas_orden(orden, piezas_norm)
+            except StockInsuficiente as exc:
                 db.session.rollback()
-                flash('No hay suficiente stock: ' + '. '.join(errores_stock), 'danger')
+                flash('No hay suficiente stock: ' + '; '.join(exc.errores), 'danger')
+                return redirect(url_for('ordenes.editar', id=orden.id))
+            except ValueError as exc:
+                db.session.rollback()
+                flash('Piezas inválidas: ' + str(exc), 'danger')
                 return redirect(url_for('ordenes.editar', id=orden.id))
 
-            for pid, cantidad, precio in piezas_norm:
-                if pid is not None:
-                    pieza = db.session.get(Pieza, pid)
-                    pieza.cantidad -= cantidad
-                    db.session.add(MovimientoInventario(
-                        pieza_id=pieza.id,
-                        tipo='salida',
-                        cantidad=cantidad,
-                        concepto='Usada en orden ' + str(orden.numero_orden),
-                        orden_id=orden.id,
-                        fecha=date.today()
-                    ))
-                    db.session.add(OrdenPieza(
-                        orden_id=orden.id,
-                        pieza_id=pieza.id,
-                        cantidad=cantidad,
-                        precio_unitario=precio
-                    ))
-                else:
-                    db.session.add(OrdenPieza(
-                        orden_id=orden.id,
-                        pieza_id=None,
-                        cantidad=cantidad,
-                        precio_unitario=precio
-                    ))
-                total_piezas += cantidad * precio
-
-        # PASO 7: Total = piezas (solo si no esta cancelada) + mano de obra
-        orden.costo_total = total_piezas + (mano_obra_costo or 0.0)
+        # PASO 7: Total = piezas (solo si no esta cancelada) + mano de obra.
+        # Una orden cancelada no debe facturar nada.
+        if nuevo_estado == 'Cancelado':
+            orden.costo_total = 0.0
+        else:
+            orden.costo_total = total_piezas + (mano_obra_costo or 0.0)
 
         # PASO 8: Guardar cambios
         db.session.commit()
@@ -358,6 +342,7 @@ def editar(id):
                          datetime_input=datetime_input,
                          dispositivos=dispositivos,
                          piezas_usadas_json=piezas_usadas_json,
+                         estados_permitidos=estados_permitidos(orden.estado),
                          accion='Editar')
 
 
@@ -374,20 +359,9 @@ def eliminar(id):
         flash('Solo se pueden eliminar órdenes en estado "Recibido" o "Cancelado"', 'warning')
         return redirect(url_for('ordenes.index'))
     
-    # Devolver piezas al stock si hay (y registrar el movimiento)
-    for op in orden.piezas_usadas:
-        if op.pieza_id:
-            pieza = db.session.get(Pieza, op.pieza_id)
-            if pieza:
-                pieza.cantidad += op.cantidad
-                db.session.add(MovimientoInventario(
-                    pieza_id=pieza.id,
-                    tipo='entrada',
-                    cantidad=op.cantidad,
-                    concepto='Devolucion por eliminacion - Orden ' + str(orden.numero_orden),
-                    orden_id=orden.id,
-                    fecha=date.today()
-                ))
+    # Devolver piezas al stock, conservar movimientos y desvincular la orden
+    # (con foreign_keys=ON un borrado directo rompería las FK).
+    preparar_eliminacion_orden(orden)
 
     db.session.delete(orden)
     db.session.commit()

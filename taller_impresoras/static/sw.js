@@ -12,7 +12,7 @@
  * el SW viejo se limpia solo en el evento "activate".
  * ============================================================ */
 
-const VERSION = 'sgmegaprintlab-v1.0.0';
+const VERSION = 'sgmegaprintlab-v1.1.0';
 
 const STATIC_CACHE  = `${VERSION}-static`;   // CSS, JS, imágenes, fuentes
 const DYNAMIC_CACHE = `${VERSION}-dynamic`;  // respuestas HTML (NetworkFirst)
@@ -79,11 +79,28 @@ const PRECACHE_URLS = [
   '/static/js/bootstrap.bundle.min.js',
   '/static/js/utils.js',
   '/static/js/app.js',
+  '/static/js/chart.umd.min.js',
   '/static/js/pwa-install.js',
   '/static/manifest.json',
   '/static/icons/icon-192.png',
   '/static/icons/icon-512.png',
 ];
+
+/* ------------------ CACHEABILIDAD DE RESPUESTAS ------------------ */
+// El servidor marca el HTML autenticado con `Cache-Control: no-store`.
+// Nunca debe guardarse en la caché dinámica del Service Worker.
+function esCacheable(response) {
+  if (!response || !response.ok) return false;
+  const cc = (response.headers.get('Cache-Control') || '').toLowerCase();
+  if (cc.includes('no-store') || cc.includes('private')) return false;
+  return true;
+}
+
+async function limpiarCacheDinamica() {
+  try {
+    await caches.delete(DYNAMIC_CACHE);
+  } catch (e) { /* sin caché previa */ }
+}
 
 /* ---------------------------- INSTALL ---------------------------- */
 self.addEventListener('install', (event) => {
@@ -96,10 +113,10 @@ self.addEventListener('install', (event) => {
         // Raiz del scope SIEMPRE cacheada (respuesta sintetica -> nunca falla).
         try {
           const rootResp = await fetch('/', { cache: 'no-store' });
-          if (rootResp && rootResp.ok) {
+          if (esCacheable(rootResp)) {
             await cache.put('/', rootResp.clone());
           } else {
-            throw new Error('root no-200');
+            throw new Error('root no cacheable');
           }
         } catch (e) {
           await cache.put('/', new Response(OFFLINE_HTML, {
@@ -167,7 +184,7 @@ async function networkFirst(request) {
 
   try {
     const response = await Promise.race([fetch(request), networkTimeout]);
-    if (response && response.ok) {
+    if (esCacheable(response)) {
       const cache = await caches.open(DYNAMIC_CACHE);
       cache.put(request, response.clone());
       // Caché dinámica acotada (evita crecimiento indefinido).
@@ -210,6 +227,14 @@ self.addEventListener('fetch', (event) => {
   // Peticiones de datos/API: nunca cachear (los datos deben ser frescos).
   if (isApiCall(url)) return;
 
+  // Al volver a la pantalla de login (incluido el redirect tras cerrar
+  // sesión) se purga la caché HTML autenticada para no mostrar datos de la
+  // sesión anterior.
+  if (url.pathname === '/login') {
+    event.respondWith(limpiarCacheDinamica().then(() => fetch(request)));
+    return;
+  }
+
   if (isStaticAsset(url)) {
     event.respondWith(cacheFirst(request));
   } else if (isHtmlRequest(request)) {
@@ -221,4 +246,7 @@ self.addEventListener('fetch', (event) => {
 /* ------------------------ MENSAJES (opcional) --------------------- */
 self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data && event.data.type === 'CLEAR_DYNAMIC_CACHE') {
+    event.waitUntil(limpiarCacheDinamica());
+  }
 });

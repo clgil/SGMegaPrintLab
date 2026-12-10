@@ -3,12 +3,19 @@ Rutas de gestión de inventario para el Sistema de Gestión de Taller de Impreso
 Adaptado a la realidad cubana - Junio 2026
 """
 from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify
-from flask_login import login_required
 from models import db, Pieza, CategoriaPieza, MovimientoInventario
-from datetime import date, datetime
 from routes.decorators import rol_requerido
+from services.inventario_service import (ajustar_cantidad, registrar_entrada,
+                                         StockInsuficiente)
 
 inventario_bp = Blueprint('inventario', __name__, template_folder='../templates')
+
+
+def _numero_form(valor, defecto=0.0):
+    try:
+        return float(valor if valor not in (None, '') else defecto)
+    except (TypeError, ValueError):
+        raise ValueError('Los valores numéricos no son válidos')
 
 
 @inventario_bp.route('/')
@@ -52,51 +59,49 @@ def index():
 def nuevo():
     """Crear nueva pieza"""
     if request.method == 'POST':
-        nombre = request.form.get('nombre')
+        nombre = (request.form.get('nombre') or '').strip()
         categoria_id = request.form.get('categoria_id')
         codigo_interno = request.form.get('codigo_interno')
         modelos_compatibles = request.form.get('modelos_compatibles')
-        cantidad = float(request.form.get('cantidad') or 0)
-        cantidad_minima = float(request.form.get('cantidad_minima') or 1)
         unidad = request.form.get('unidad')
-        precio_costo = float(request.form.get('precio_costo') or 0)
-        precio_venta = float(request.form.get('precio_venta') or 0)
         proveedor = request.form.get('proveedor')
-        
+
         if not nombre:
             flash('El nombre es obligatorio', 'warning')
             return redirect(url_for('inventario.nuevo'))
-        
+
+        try:
+            cantidad = _numero_form(request.form.get('cantidad'))
+            cantidad_minima = _numero_form(request.form.get('cantidad_minima'), 1)
+            precio_costo = _numero_form(request.form.get('precio_costo'))
+            precio_venta = _numero_form(request.form.get('precio_venta'))
+        except ValueError as exc:
+            flash(str(exc), 'danger')
+            return redirect(url_for('inventario.nuevo'))
+
+        if min(cantidad, cantidad_minima, precio_costo, precio_venta) < 0:
+            flash('Cantidades y precios no pueden ser negativos', 'warning')
+            return redirect(url_for('inventario.nuevo'))
+
         pieza = Pieza(
             nombre=nombre,
             categoria_id=categoria_id if categoria_id else None,
             codigo_interno=codigo_interno,
             modelos_compatibles=modelos_compatibles,
-            cantidad=cantidad,
+            cantidad=0,  # el stock inicial se aplica vía el servicio
             cantidad_minima=cantidad_minima,
             unidad=unidad or 'unidad',
             precio_costo=precio_costo,
             precio_venta=precio_venta,
             proveedor=proveedor
         )
-        
+
         db.session.add(pieza)
-        # Es necesario hacer commit aquí para que la pieza tenga un ID asignado por la BD
-        # antes de crear el movimiento que lo referencia como clave foránea
-        db.session.commit()
-        
-        # Registrar movimiento de entrada inicial si hay cantidad
+        # El servicio hace flush para obtener el PK antes del movimiento.
         if cantidad > 0:
-            movimiento = MovimientoInventario(
-                pieza_id=pieza.id,  # Ahora pieza.id ya tiene un valor válido
-                tipo='entrada',
-                cantidad=cantidad,
-                concepto='Stock inicial',
-                fecha=date.today()
-            )
-            db.session.add(movimiento)
-            db.session.commit()
-        
+            registrar_entrada(pieza, cantidad, 'Stock inicial')
+        db.session.commit()
+
         flash('Pieza registrada correctamente', 'success')
         return redirect(url_for('inventario.index'))
     
@@ -117,19 +122,48 @@ def editar(id):
     pieza = Pieza.query.get_or_404(id)
     
     if request.method == 'POST':
-        pieza.nombre = request.form.get('nombre')
+        nombre = (request.form.get('nombre') or '').strip()
+        if not nombre:
+            flash('El nombre es obligatorio', 'warning')
+            return redirect(url_for('inventario.editar', id=id))
+
+        try:
+            cantidad = _numero_form(request.form.get('cantidad'))
+            cantidad_minima = _numero_form(request.form.get('cantidad_minima'), 1)
+            precio_costo = _numero_form(request.form.get('precio_costo'))
+            precio_venta = _numero_form(request.form.get('precio_venta'))
+        except ValueError as exc:
+            flash(str(exc), 'danger')
+            return redirect(url_for('inventario.editar', id=id))
+
+        if min(cantidad, cantidad_minima, precio_costo, precio_venta) < 0:
+            flash('Cantidades y precios no pueden ser negativos', 'warning')
+            return redirect(url_for('inventario.editar', id=id))
+
+        pieza.nombre = nombre
         pieza.categoria_id = request.form.get('categoria_id') if request.form.get('categoria_id') else None
         pieza.codigo_interno = request.form.get('codigo_interno')
         pieza.modelos_compatibles = request.form.get('modelos_compatibles')
-        pieza.cantidad = float(request.form.get('cantidad') or 0)
-        pieza.cantidad_minima = float(request.form.get('cantidad_minima') or 1)
+        pieza.cantidad_minima = cantidad_minima
         pieza.unidad = request.form.get('unidad')
-        pieza.precio_costo = float(request.form.get('precio_costo') or 0)
-        pieza.precio_venta = float(request.form.get('precio_venta') or 0)
+        pieza.precio_costo = precio_costo
+        pieza.precio_venta = precio_venta
         pieza.proveedor = request.form.get('proveedor')
-        
+
+        # Cambiar la cantidad a mano también debe dejar movimiento: de lo
+        # contrario sería la vía perfecta para descuadrar el inventario.
+        try:
+            ajustar_cantidad(
+                pieza, cantidad,
+                'Ajuste manual por edicion de pieza',
+            )
+        except (ValueError, StockInsuficiente) as exc:
+            db.session.rollback()
+            flash(str(exc), 'danger')
+            return redirect(url_for('inventario.editar', id=id))
+
         db.session.commit()
-        
+
         flash('Pieza actualizada correctamente', 'success')
         return redirect(url_for('inventario.index'))
     
@@ -167,30 +201,36 @@ def entrada(id):
     pieza = Pieza.query.get_or_404(id)
     
     if request.method == 'POST':
-        cantidad = float(request.form.get('cantidad'))
-        costo_unitario = float(request.form.get('costo_unitario') or pieza.precio_costo)
+        try:
+            cantidad = _numero_form(request.form.get('cantidad'))
+            costo_unitario = _numero_form(request.form.get('costo_unitario'),
+                                          pieza.precio_costo or 0)
+        except ValueError as exc:
+            flash(str(exc), 'danger')
+            return redirect(url_for('inventario.entrada', id=id))
         proveedor = request.form.get('proveedor')
         concepto = request.form.get('concepto', 'Compra')
-        
+
         if cantidad <= 0:
             flash('La cantidad debe ser mayor a 0', 'warning')
             return redirect(url_for('inventario.entrada', id=id))
-        
-        # Actualizar cantidad y precio de costo
-        pieza.cantidad += cantidad
+        if costo_unitario < 0:
+            flash('El costo unitario no puede ser negativo', 'warning')
+            return redirect(url_for('inventario.entrada', id=id))
+
+        try:
+            registrar_entrada(
+                pieza, cantidad,
+                f'{concepto} - {proveedor}' if proveedor else str(concepto),
+                proveedor_id=None,
+            )
+        except (ValueError, StockInsuficiente) as exc:
+            db.session.rollback()
+            flash(str(exc), 'danger')
+            return redirect(url_for('inventario.entrada', id=id))
+
         pieza.precio_costo = costo_unitario
         pieza.proveedor = proveedor
-        
-        # Registrar movimiento
-        movimiento = MovimientoInventario(
-            pieza_id=pieza.id,
-            tipo='entrada',
-            cantidad=cantidad,
-            concepto=f'{concepto} - {proveedor}',
-            fecha=date.today()
-        )
-        
-        db.session.add(movimiento)
         db.session.commit()
         
         flash(f'Entrada de {cantidad} {pieza.unidad}(s) registrada correctamente', 'success')

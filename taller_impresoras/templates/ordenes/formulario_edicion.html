@@ -83,14 +83,20 @@
                         <div class="form-group">
                             <label for="estado">Estado</label>
                             <select name="estado" id="estado" class="form-control" required>
-                                <option value="Recibido" {% if orden.estado == 'Recibido' %}selected{% endif %}>Recibido</option>
-                                <option value="En diagnostico" {% if orden.estado == 'En diagnostico' %}selected{% endif %}>En diagnóstico</option>
-                                <option value="Esperando piezas" {% if orden.estado == 'Esperando piezas' %}selected{% endif %}>Esperando piezas</option>
-                                <option value="En reparacion" {% if orden.estado == 'En reparacion' %}selected{% endif %}>En reparación</option>
-                                <option value="Listo para entregar" {% if orden.estado == 'Listo para entregar' %}selected{% endif %}>Listo para entregar</option>
-                                <option value="Entregado" {% if orden.estado == 'Entregado' %}selected{% endif %}>Entregado</option>
-                                <option value="Cancelado" {% if orden.estado == 'Cancelado' %}selected{% endif %}>Cancelado</option>
+                                {% set etiquetas_estado = {
+                                    'Recibido': 'Recibido',
+                                    'En diagnostico': 'En diagnóstico',
+                                    'Esperando piezas': 'Esperando piezas',
+                                    'En reparacion': 'En reparación',
+                                    'Listo para entregar': 'Listo para entregar',
+                                    'Entregado': 'Entregado',
+                                    'Cancelado': 'Cancelado'
+                                } %}
+                                {% for estado_item in estados_permitidos %}
+                                <option value="{{ estado_item }}" {% if orden.estado == estado_item %}selected{% endif %}>{{ etiquetas_estado.get(estado_item, estado_item) }}</option>
+                                {% endfor %}
                             </select>
+                            <small class="text-muted">Solo se muestran las transiciones permitidas desde «{{ orden.estado }}».</small>
                         </div>
                     </div>
                 </div>

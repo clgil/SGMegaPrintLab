@@ -1,4 +1,4 @@
-# Continuación del proyecto SGMegaPrintLab — Fase 1 (seguridad)
+# Continuación del proyecto SGMegaPrintLab — Fases 1 y 2
 
 > **Fecha:** 10/12/2026
 > **Rama de trabajo:** `fase-1-seguridad`
@@ -7,7 +7,9 @@
 
 ---
 
-## 1. Qué se hizo en esta fase
+## 1. Qué se hizo
+
+### 1.1. Fase 1 — Seguridad y viabilidad
 
 Se implementó la **Fase 1 — Seguridad y viabilidad** del plan de análisis:
 
@@ -28,9 +30,25 @@ Se implementó la **Fase 1 — Seguridad y viabilidad** del plan de análisis:
 | 13 | Migración de auditoría idempotente | ✅ |
 | 14 | Suite de tests con pytest | ✅ |
 
-**Resultado de los tests:** `15 passed`.
+### 1.2. Fase 2 — Integridad y calidad
 
-> ⚠️ **Importante:** los cambios están en el **árbol de trabajo** de la rama `fase-1-seguridad`. Las eliminaciones de archivos sensibles ya están en el índice (`git rm --cached`), pero **todavía no hay commit**. Ver §9 para commitear y subir.
+| # | Tarea | Estado |
+|---|-------|--------|
+| 1 | Servicio transaccional único de inventario con movimiento en todo cambio | ✅ |
+| 2 | Máquina de estados para órdenes (transiciones, no solo lista blanca) | ✅ |
+| 3 | `active_history` en columnas críticas + auditoría CREATE/UPDATE/DELETE | ✅ |
+| 4 | Rate limiting persistente en SQLite (entre workers y reinicios) | ✅ |
+| 5 | Total de gastos ya no se limita a los últimos 50 | ✅ |
+| 6 | `Contrato.calcular_proxima_visita()` con meses de calendario y vencimiento | ✅ |
+| 7 | Service Worker no cachea HTML autenticado y purga caché al cerrar sesión | ✅ |
+| 8 | Validación de imágenes por contenido real (magic bytes) | ✅ |
+| 9 | CSP, `Cache-Control: no-store` y `ProxyFix` opcional | ✅ |
+| 10 | Tests de inventario, estados, rate limit, migraciones, auditoría y seguridad | ✅ |
+
+**Resultado de los tests:** `41 passed`.
+
+> ⚠️ **Importante:** la Fase 1 ya está commiteada (`6145fec`). Los cambios de la Fase 2 están en el árbol de trabajo, pendientes de commit. Ver §9.
+
 
 ---
 
@@ -81,6 +99,7 @@ Variables relevantes:
 | `DATABASE_URL` | Por defecto `sqlite:///taller.db` (relativa a `instance/`). |
 | `FLASK_HOST` / `FLASK_PORT` | Solo para `python app.py`. Por defecto `127.0.0.1:5000`. |
 | `ADMIN_PASSWORD` | Contraseña inicial del admin. Si se omite, se genera aleatoria. |
+| `TRUST_PROXY` | `1` solo si hay Nginx/Caddy delante; activa `ProxyFix` para leer `X-Forwarded-*`. |
 
 ### 2.4. Preparar la base de datos
 
@@ -104,8 +123,9 @@ flask --app app init-db
 ```
 
 - `db stamp` marca la base como “ya está en la migración inicial”.
-- `db upgrade` aplica la migración de `audit_log`.
-- La migración de auditoría es **idempotente**: si la tabla ya existe (la crearon los hooks), no falla.
+- `db upgrade` aplica las migraciones pendientes (`audit_log` y `login_intentos`).
+- Las migraciones de `audit_log` y `login_intentos` son **idempotentes**: si la tabla ya existe, no fallan.
+- Cabeza actual de Alembic: **`1d4c5757d9b5`**.
 
 **Caso C — instancia existente que ya migró:** solo `flask --app app db upgrade`.
 
@@ -125,7 +145,7 @@ Para exponerlo en la red local del taller: `FLASK_HOST=0.0.0.0 python app.py` (s
 ```bash
 cd taller_impresoras
 python -m pytest
-# esperado: 15 passed
+# esperado: 41 passed
 ```
 
 ---
@@ -155,6 +175,7 @@ python -m pytest
   - Si el valor anterior no está en la historia (objeto expirado), se recupera la fila pre-flush desde la BD.
 - **`taller_impresoras/migrations/versions/b7c31d92e4a1_...py`**
   - `upgrade()` idempotente: si `audit_log` ya existe, no vuelve a crearla.
+  - `1d4c5757d9b5` (nueva): tabla `login_intentos` para el rate limiting persistente; también idempotente.
 
 ### 3.2. Rutas
 
@@ -210,13 +231,41 @@ python -m pytest
 ### 3.4. Repositorio y pruebas
 
 - **`.gitignore`**: ignora `venv/`, `.env`, `**/instance/*.db`, `backup/`, `logs/`, `uploads/*` (conserva `.gitkeep`), WAL/SHM.
-- **`.env.example`**: actualizado (SECRET_KEY, FLASK_HOST/PORT, ADMIN_PASSWORD).
+- **`.env.example`**: actualizado (SECRET_KEY, FLASK_HOST/PORT, ADMIN_PASSWORD, TRUST_PROXY).
 - **`taller_impresoras/requirements.txt`**: añade `Flask-WTF`, `python-dotenv`; elimina `bcrypt` (no se usaba).
 - **`taller_impresoras/requirements-dev.txt`**: `pytest`.
 - **`taller_impresoras/pytest.ini`**: configuración de tests.
-- **`taller_impresoras/tests/`**: `conftest.py`, `test_smoke.py`, `test_orders.py`, `test_audit.py`.
+- **`taller_impresoras/tests/`**: `conftest.py`, `test_smoke.py`, `test_orders.py`, `test_audit.py`, `test_inventory.py`, `test_state_machine.py`, `test_rate_limit.py`, `test_migrations.py`, `test_security.py`, `test_contracts.py`, `test_reports.py`.
 - **`README.md` / `SECURITY.md`**: corregidas afirmaciones falsas (bcrypt, Python 3.8, CSRF, cookies Secure).
 - Archivos sensibles **quitados del índice** (siguen en disco): `taller_impresoras/instance/taller.db`, `cookies.txt`, `server.log`.
+
+### 3.5. Fase 2 — nuevos módulos
+
+- **`services/inventario_service.py`** (nuevo)
+  - `registrar_entrada()`, `registrar_salida()`, `ajustar_cantidad()`: únicas vías para tocar stock; toda diferencia genera `MovimientoInventario`.
+  - `devolver_piezas_orden()` / `consumir_piezas_orden()`: devolución y descuento atómicos; agrupa líneas repetidas y valida stock real.
+  - `preparar_eliminacion_orden()`: devuelve piezas, conserva movimientos desvinculados, borra notas y desvincula reingresos (evita errores de FK con `foreign_keys=ON`).
+  - `routes/inventario.py` ahora registra movimiento al editar la cantidad a mano (antes era una vía para descuadrar el inventario) y valida números.
+- **`services/orden_estado_service.py`** (nuevo)
+  - Tabla de transiciones permitidas; `Recibido -> Entregado` se rechaza, pero se admiten saltos razonables y retrocesos legítimos.
+  - El formulario solo muestra los estados permitidos y el servidor vuelve a validar.
+  - Una orden `Cancelado` deja `costo_total = 0`.
+- **`services/rate_limit_service.py`** (nuevo)
+  - 5 fallos / 15 minutos por IP+usuario, persistidos en `login_intentos` (consistente entre workers).
+  - Degrada a memoria si la tabla no existe (base sin migrar).
+  - CLI: `flask purge-login-intentos --dias 2`.
+- **`utils/uploads.py`** (nuevo)
+  - Valida imágenes por firma binaria (PNG/JPEG/GIF/WebP); rechaza HTML/SVG disfrazado.
+- **`models.py`**
+  - `IntentoLogin` y migración `1d4c5757d9b5`.
+  - `active_history=True` (vía `column_property`) en stock, precios, estado, costo y rol/activo.
+  - `notas` de la orden con `cascade='all, delete-orphan'`.
+  - `Contrato.calcular_proxima_visita()` usa meses de calendario y respeta `activo`/`fecha_fin`.
+- **`app.py`**
+  - CSP, `Cache-Control: no-store, private` en HTML y `ProxyFix` opcional (`TRUST_PROXY=1`).
+- **`static/sw.js`**
+  - VERSION `v1.1.0`; no cachea respuestas `no-store/private`; purga caché dinámica al volver a `/login` y por mensaje `CLEAR_DYNAMIC_CACHE`.
+  - Chart.js se sirve localmente (`static/js/chart.umd.min.js`) para funcionar sin CDN y cumplir la CSP.
 
 ---
 
@@ -239,8 +288,17 @@ Smoke test con base en memoria (`create_app('testing')`):
 | Login con `next=https://evil.example/` | Redirige a `/` |
 | POST sin token CSRF | 400 |
 | `flask fix-dates --dry-run` | exit 0 |
-| `flask db upgrade` en base nueva | OK (`112a…` → `b7c3…`) |
+| `flask db upgrade` en base nueva | OK (`112a…` → `b7c3…` → `1d4c…`) |
 | `db stamp 112a… && db upgrade` en base legada | OK, idempotente |
+| Editar cantidad de pieza a mano | Genera movimiento de ajuste (10 → 7 deja salida de 3) |
+| Eliminar orden con piezas y movimientos | Stock devuelto; sin errores de FK; movimientos conservados sin `orden_id` |
+| Transición `Recibido -> Entregado` | Rechazada; la orden sigue en `Recibido` |
+| Transición `Recibido -> En reparacion` | Permitida (salto razonable) |
+| 5 fallos de login seguidos | El 6.º intento (incluso correcto) devuelve 429 |
+| `flask db check` tras migrar | “No new upgrade operations detected.” |
+| Subida de HTML renombrado a `.png` | Rechazada por contenido |
+| HTML autenticado | `Cache-Control: no-store, private` + CSP |
+| `static/sw.js` | No cachea HTML con `no-store`; limpia caché al volver a `/login` |
 
 ---
 
@@ -282,7 +340,48 @@ Smoke test con base en memoria (`create_app('testing')`):
 - `audit_log` se sigue auto-creando si falta (compatibilidad con bases legadas), pero la migración ahora es idempotente.
 - Retención: `flask purge-audit-log --dias 365`.
 
-### 5.7. Entorno de tests
+### 5.8. Inventario transaccional
+
+- Ninguna ruta debe hacer `pieza.cantidad += ...` directamente: usa
+  `services/inventario_service.py`.
+- Editar la cantidad desde el formulario de inventario registra un movimiento
+  de ajuste con la diferencia. Así el historial explica siempre el stock.
+- Al cancelar o eliminar una orden, las piezas se devuelven con movimiento y
+  la orden cancelada queda con total 0.
+
+### 5.9. Máquina de estados
+
+- Las transiciones están en `services/orden_estado_service.py`.
+- Se permite mantener el estado (para editar otros campos) y algunos
+  retrocesos del taller (`En reparacion <-> Esperando piezas`,
+  `Listo para entregar -> En reparacion`).
+- `Entregado` y `Cancelado` son terminales. Si un flujo real necesita
+  reabrirlos, se debe crear una orden de reingreso, no reescribir el estado.
+
+### 5.10. Rate limiting
+
+- Tabla `login_intentos`; 5 fallos en 15 minutos por `IP|usuario`.
+- La IP se toma de `X-Forwarded-For` solo si `TRUST_PROXY=1` (con `ProxyFix`);
+  sin proxy se usa `remote_addr` (no falsificable por cabecera).
+- Purga: `flask purge-login-intentos --dias 2` (también se hace limpieza
+  ligera en cada fallo).
+
+### 5.11. Cabeceras, caché y Service Worker
+
+- HTML privado: `Cache-Control: no-store, private`; los estáticos mantienen su
+  caché.
+- CSP con `'unsafe-inline'` por los scripts/estilos inline existentes, pero
+  bloquea `object`, `base`, formularios externos y `frame-ancestors`.
+- Chart.js se descargó a `static/js/chart.umd.min.js`; no se depende de CDN.
+- El SW no cachea respuestas `no-store/private` y purga la caché dinámica al
+  volver a `/login` o al enviar el formulario de logout.
+
+### 5.12. Proxy inverso
+
+- Si hay Nginx/Caddy delante: `TRUST_PROXY=1` en `.env`.
+- Sin proxy, déjalo vacío para no aceptar `X-Forwarded-For` falsos.
+
+### 5.13. Entorno de tests
 
 - `TestingConfig` usa `sqlite:///:memory:` y `WTF_CSRF_ENABLED=False`.
 - `app.py` crea una app a nivel de módulo (`app = create_app()`); en tests se ignora y se crea otra con `create_app('testing')`.
@@ -292,33 +391,27 @@ Smoke test con base en memoria (`create_app('testing')`):
 
 ## 6. Qué queda pendiente
 
-### Fase 2 — Integridad y calidad (siguiente)
+### Fase 2 — completada ✅
 
-- [ ] Extraer la lógica de stock a un servicio transaccional único y garantizar un `MovimientoInventario` en **todos** los cambios (incluida la edición directa de cantidad en inventario).
-- [ ] Máquina de estados para órdenes (validar transiciones, no solo la lista blanca).
-- [ ] Añadir `active_history=True` a columnas críticas o consolidar la auditoría con triggers.
-- [ ] Tests de auditoría para CREATE/UPDATE/DELETE y de migraciones.
-- [ ] Rate limiting persistente (Flask-Limiter o Nginx) para varios workers.
-- [ ] Corregir `reportes.gastos` (el total solo suma los últimos 50).
-- [ ] Revisar `Contrato.calcular_proxima_visita()` y alertas con datos reales.
-- [ ] No cachear HTML autenticado en el Service Worker y limpiar caché al cerrar sesión (`static/sw.js`).
-- [ ] Validación real de imágenes subidas (MIME/contenido) y CSP.
-- [ ] Añadir `Cache-Control: no-store` a páginas privadas.
-- [ ] Revisar `X-Forwarded-For` (usar `ProxyFix` si hay proxy).
+Todo lo previsto se implementó. Ver §1.2 y §3.5.
 
-### Fase 3 — Robustez
+### Fase 3 — Robustez (siguiente)
 
-- [ ] Evaluar PostgreSQL para concurrencia.
-- [ ] Respaldos programados + verificación.
-- [ ] Índices y optimización de dashboard/reportes.
+- [ ] Evaluar PostgreSQL para concurrencia y transacciones reales entre workers.
+- [ ] Respaldos programados + verificación automática de integridad.
+- [ ] Índices y optimización de dashboard/reportes con datos reales.
 - [ ] Eliminar código muerto (`app_original_backup.py`, APIs duplicadas, `auth.configuracion_taller` vs `backup.configuracion`).
 - [ ] CI con lint + tests (el workflow actual solo instala dependencias).
-- [ ] Monitoreo/logs estructurados.
+- [ ] Monitoreo/logs estructurados y alertas de stock/mantenimiento.
+- [ ] Endurecer CSP eliminando `'unsafe-inline'` (mover scripts/estilos inline a archivos).
+- [ ] Tests de permisos por rol (administrador/técnico/proveedor/cliente) en cada blueprint.
+- [ ] Revisar el flujo de restauración de respaldos con la app corriendo en producción.
+- [ ] Confirmar que `Contrato.calcular_proxima_visita()` cubre las frecuencias reales del taller.
 
 ### Deuda inmediata heredada
 
 - [ ] **Purgar el historial de Git** (`git filter-repo`/BFG) porque `taller.db`, `cookies.txt` y `server.log` estuvieron versionados. Rotar `SECRET_KEY` y contraseñas.
-- [ ] Revisar los cambios locales preexistentes en `static/css/bootstrap.min.css`, `static/js/bootstrap.bundle.min.js`, `templates/base.html` y `base_backup.html` antes de commitear (ya venían modificados).
+- [ ] Revisar los cambios locales preexistentes en `static/css/bootstrap.min.css` y `static/js/bootstrap.bundle.min.js` antes de commitear (ya venían modificados; se incluyeron en el commit de Fase 1).
 - [ ] Decidir si se elimina `app_original_backup.py`.
 
 ---
@@ -327,16 +420,18 @@ Smoke test con base en memoria (`create_app('testing')`):
 
 Prompt sugerido al abrir OpenCode en la carpeta del proyecto:
 
-> “Estoy continuando SGMegaPrintLab en la rama `fase-1-seguridad`. Lee `CONTINUACION.md` y `README.md`. La Fase 1 ya está aplicada y los tests pasan. Quiero empezar la Fase 2: servicio transaccional de inventario, máquina de estados de órdenes y tests. No rompas CSRF ni el flujo de migraciones.”
+> “Estoy continuando SGMegaPrintLab en la rama `fase-1-seguridad`. Lee `CONTINUACION.md` y `README.md`. Las Fases 1 y 2 ya están aplicadas y los 41 tests pasan. Quiero empezar la Fase 3: PostgreSQL/robustez, respaldos programados, permisos por rol y CI. No rompas CSRF, la máquina de estados ni el flujo de migraciones.”
 
 Comandos rápidos:
 
 ```bash
 cd taller_impresoras
-python -m pytest                 # 15 passed
-flask --app app db current       # ver revisión Alembic
+python -m pytest                 # 41 passed
+flask --app app db current       # ver revisión Alembic (cabeza: 1d4c5757d9b5)
 flask --app app db upgrade       # aplicar pendientes
+flask --app app db check         # comprobar que no faltan migraciones
 flask --app app fix-dates --dry-run
+flask --app app purge-login-intentos --dias 2
 ```
 
 ---
@@ -345,32 +440,38 @@ flask --app app fix-dates --dry-run
 
 | Archivo | Rol |
 |---|---|
-| `taller_impresoras/app.py` | Factory, dashboard, CLI (`init-db`, `fix-dates`, `purge-audit-log`). |
-| `taller_impresoras/config/__init__.py` | Configuración y validación de `SECRET_KEY`. |
+| `taller_impresoras/app.py` | Factory, dashboard, CLI (`init-db`, `fix-dates`, `purge-audit-log`, `purge-login-intentos`). |
+| `taller_impresoras/config/__init__.py` | Configuración, `SECRET_KEY` y `TRUST_PROXY`. |
 | `taller_impresoras/services/extensions.py` | `db`, `login_manager`, `migrate`, `csrf`, PRAGMAs SQLite. |
-| `taller_impresoras/models.py` | Modelos + hooks de auditoría. |
+| `taller_impresoras/services/inventario_service.py` | Única vía para mutar stock + movimientos. |
+| `taller_impresoras/services/orden_estado_service.py` | Máquina de estados de órdenes. |
+| `taller_impresoras/services/rate_limit_service.py` | Límite de login persistente. |
+| `taller_impresoras/utils/uploads.py` | Validación de imágenes por contenido. |
+| `taller_impresoras/models.py` | Modelos + hooks de auditoría + `IntentoLogin`. |
 | `taller_impresoras/routes/auth.py` | Login, registro, logout, cambio de contraseña. |
 | `taller_impresoras/routes/ordenes.py` | Núcleo de órdenes, stock y validación. |
-| `taller_impresoras/routes/backup.py` | Respaldo/restauración segura. |
+| `taller_impresoras/routes/inventario.py` | Inventario; usa el servicio transaccional. |
+| `taller_impresoras/routes/backup.py` | Respaldo/restauración segura y logotipo validado. |
 | `taller_impresoras/routes/reportes.py` | Reportes y exportaciones CSV/PDF. |
 | `taller_impresoras/services/dashboard_service.py` | Métricas y alertas. |
+| `taller_impresoras/static/sw.js` | Service Worker; no cachea HTML privado. |
 | `taller_impresoras/templates/base.html` | Layout, meta CSRF, logout POST. |
-| `taller_impresoras/tests/` | Suite pytest. |
+| `taller_impresoras/tests/` | Suite pytest (41 tests). |
 
 ---
 
-## 9. Commit y publicación (pendiente)
+## 9. Commit y publicación
 
-Los cambios **no** están commiteados. Para publicarlos:
+La Fase 1 está commiteada (`6145fec`). Los cambios de la Fase 2 están pendientes:
 
 ```bash
 cd SGMegaPrintLab
 git add -A
-git commit -m "Fase 1: CSRF, SECRET_KEY, plantillas faltantes, validación de órdenes y respaldos seguros"
+git commit -m "Fase 2: inventario transaccional, máquina de estados, rate limit persistente y endurecimiento web"
 git push -u origin fase-1-seguridad
 ```
 
-Antes de commitear, revisa `git diff` de los archivos que ya venían modificados por el usuario (Bootstrap y `base*.html`) para no mezclar cambios ajenos sin querer.
+Antes de commitear, revisa `git diff` de `static/css/bootstrap.min.css` y `static/js/bootstrap.bundle.min.js` (ya venían modificados por el usuario y se incluyeron en el commit de Fase 1).
 
 > Si el repositorio es público, **no** vuelvas a añadir `instance/taller.db`, `cookies.txt` ni `server.log`. El `.gitignore` ya los excluye, pero el historial antiguo todavía los contiene: hay que purgarlo y rotar credenciales.
 
@@ -378,4 +479,4 @@ Antes de commitear, revisa `git diff` de los archivos que ya venían modificados
 
 ## 10. Resumen en una frase
 
-La Fase 1 deja el sistema **sin CSRF ausente, sin clave secreta pública, sin contraseña `admin123`, sin plantillas rotas, con validación de órdenes/precios/stock y con respaldos seguros**, además de una suite de 15 tests que verifica los fallos corregidos. Lo siguiente es la Fase 2 (inventario transaccional, máquina de estados, auditoría y PWA).
+Las Fases 1 y 2 dejan el sistema **sin CSRF ausente, sin clave secreta pública, sin `admin123`, con inventario transaccional y trazable, máquina de estados, rate limiting persistente, auditoría fiable, CSP/`no-store`, subidas validadas y respaldos seguros**, respaldado por 41 tests. Lo siguiente es la Fase 3 (PostgreSQL/robustez, respaldos programados, permisos por rol y CI).

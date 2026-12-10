@@ -3,9 +3,6 @@ Rutas de autenticación para el Sistema de Gestión de Taller de Impresoras
 Adaptado a la realidad cubana - Junio 2026
 """
 import re
-import threading
-from collections import defaultdict
-from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 
 from flask import Blueprint, render_template, redirect, url_for, flash, request
@@ -14,43 +11,27 @@ from models import db, Usuario, Cliente
 from werkzeug.security import generate_password_hash
 from routes.decorators import rol_requerido
 from routes.validators import PasswordValidator, UsernameValidator, EmailValidator
+from services.rate_limit_service import (
+    esta_bloqueado as _esta_bloqueado,
+    registrar_fallo as _registrar_fallo,
+    limpiar_intentos as _limpiar_intentos,
+)
 
 auth_bp = Blueprint('auth', __name__, template_folder='../templates')
 
 
 # ---------------------------------------------------------------------------
-# Protección básica anti fuerza bruta (en memoria, por proceso).
-# No sustituye a Flask-Limiter/Nginx, pero frena ataques triviales y no añade
-# dependencias. Para varios workers cada proceso lleva su propio contador.
+# Protección anti fuerza bruta persistente (tabla login_intentos).
+# Funciona entre varios workers; si la tabla no existe cae a memoria.
 # ---------------------------------------------------------------------------
-_MAX_INTENTOS = 5
-_VENTANA = timedelta(minutes=15)
-_intentos_fallidos = defaultdict(list)
-_lock_intentos = threading.Lock()
 
 
 def _clave_intento():
-    ip = request.headers.get('X-Forwarded-For', request.remote_addr) or 'desconocida'
-    ip = ip.split(',')[0].strip()
+    # No leer X-Forwarded-For directamente: un atacante podría rotarla en cada
+    # intento y saltarse el límite. Si hay proxy, ProxyFix (TRUST_PROXY=1) ya
+    # reescribe remote_addr con la IP real.
+    ip = request.remote_addr or 'desconocida'
     return f'{ip}|{(request.form.get("usuario") or "").strip().lower()}'
-
-
-def _esta_bloqueado(clave):
-    ahora = datetime.now()
-    with _lock_intentos:
-        recientes = [t for t in _intentos_fallidos[clave] if ahora - t < _VENTANA]
-        _intentos_fallidos[clave] = recientes
-        return len(recientes) >= _MAX_INTENTOS
-
-
-def _registrar_fallo(clave):
-    with _lock_intentos:
-        _intentos_fallidos[clave].append(datetime.now())
-
-
-def _limpiar_intentos(clave):
-    with _lock_intentos:
-        _intentos_fallidos.pop(clave, None)
 
 
 def _destino_local(target):

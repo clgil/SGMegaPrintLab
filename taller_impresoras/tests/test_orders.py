@@ -41,7 +41,7 @@ def test_cancelar_devuelve_stock(logged_client, app, base_data):
             cliente_id=base_data['cliente_id'], piezas_usadas=piezas)
     _editar(logged_client, base_data['orden_id'],
             cliente_id=base_data['cliente_id'], estado='Cancelado',
-            piezas_usadas=piezas)
+            mano_obra_costo='50', piezas_usadas=piezas)
     from models import Orden, Pieza
     from services.extensions import db
     with app.app_context():

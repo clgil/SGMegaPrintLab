@@ -23,14 +23,14 @@ Este documento describe las características de seguridad implementadas en SGMeg
 
 ### Primera Vez que se Ejecuta
 
-Al ejecutar por primera vez (tras `flask db upgrade` + `flask init-db`), el sistema crea un usuario administrador por defecto:
+Al ejecutar por primera vez (tras `flask db upgrade` + `flask init-db`), el sistema crea un usuario administrador:
 
 ```
 Usuario: admin
-Contraseña: admin123
+Contraseña: la definida en ADMIN_PASSWORD o una aleatoria generada por init-db
 ```
 
-> ℹ️ **Nota (octubre 2026):** la contraseña por defecto cambió de `Taller2026` a `admin123`. Esta contraseña es deliberadamente débil para simplificar la instalación inicial, por lo que el cambio inmediato es **obligatorio**.
+> ℹ️ **Desde la Fase 1 (diciembre 2026) NO existe contraseña fija.** Si `ADMIN_PASSWORD` está vacía, `init-db` genera una contraseña aleatoria y la imprime **una sola vez** en la consola. Guárdela antes de cerrar la terminal.
 
 ⚠️ **ACCIÓN OBLIGATORIA:**
 
@@ -229,7 +229,7 @@ Especialmente después de:
 
 ❌ **NO HAGAS**
 ```
-Todos usan: admin / admin123
+Todos usan: admin / la misma contraseña compartida
 ```
 
 ✅ **HAZLO**
@@ -292,21 +292,37 @@ Este proyecto implementa defensas contra:
 - A03 - Injection → Validación de entrada, SQLAlchemy ORM
 - A04 - Insecure Design → Control de acceso por rol
 - A05 - Security Misconfiguration → Variables de entorno
-- A07 - Identification and Authentication Failures → Bcrypt hashing
+- A07 - Identification and Authentication Failures → Werkzeug scrypt hashing + rate limiting persistente
 
 ### Lecturas Recomendadas
 
 - [OWASP Security Guidelines](https://owasp.org/www-project-web-security-testing-guide/)
 - [Flask Security Documentation](https://flask-login.readthedocs.io/)
-- [Bcrypt Security](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+- [Password Storage Cheat Sheet (scrypt/argon2)](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
 
 ---
 
 ## 📝 Changelog de Seguridad
 
+### v1.3.0 - Fases 1 y 2 (diciembre 2026)
+
+✅ Sin contraseña fija: el admin inicial usa `ADMIN_PASSWORD` o una aleatoria
+✅ CSRF global con Flask-WTF en todos los formularios POST
+✅ `SECRET_KEY` obligatoria en producción; la app no arranca con la de ejemplo
+✅ Cookies `HttpOnly`, `SameSite=Lax` y `Secure` en producción
+✅ `instance/taller.db`, `cookies.txt` y `server.log` fuera del repositorio
+✅ Rate limiting de login persistente (5 fallos / 15 min por IP+usuario)
+✅ Inventario transaccional: todo cambio de stock genera movimiento
+✅ Máquina de estados para órdenes y validación de precios en servidor
+✅ Auditoría fiable por `(tabla, id)` con `active_history` en campos críticos
+✅ CSP, `Cache-Control: no-store` en HTML privado y `ProxyFix` opcional
+✅ Subidas de imagen validadas por contenido real (magic bytes)
+✅ Service Worker no cachea HTML autenticado; purga caché al cerrar sesión
+✅ Respaldos con `integrity_check`, restauración segura y respaldo previo
+
 ### v1.2.0 - Endurecimiento operativo (octubre 2026)
 
-✅ Contraseña por defecto del administrador cambiada de `Taller2026` a `admin123` (simplificación de la instalación inicial; el cambio inmediato tras el primer acceso sigue siendo obligatorio)
+✅ Contraseña por defecto del administrador cambiada de `Taller2026` a `admin123` (reemplazado en v1.3.0 por contraseña aleatoria/`ADMIN_PASSWORD`)
 ✅ Esquema de base de datos gestionado con Flask-Migrate/Alembic (`flask db upgrade`); `init-db` ya no crea tablas, solo datos iniciales
 ✅ Bitácora de auditoría solo lectura (`audit_log`): la purga es posible únicamente por CLI (`flask purge-audit-log`)
 ✅ Ayuda para restablecer credenciales vía CLI: `flask crear-usuario`

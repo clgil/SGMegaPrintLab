@@ -613,3 +613,18 @@ function showToast(message, type = 'info') {
         bsAlert.close();
     }, 5000);
 }
+
+// Al cerrar sesión, pedir al Service Worker que purgue la caché de páginas
+// autenticadas antes de navegar (evita fuga de datos entre usuarios).
+document.addEventListener('submit', function (evento) {
+    const form = evento.target;
+    if (!form || !form.action) return;
+    try {
+        const destino = new URL(form.action, window.location.href);
+        if (destino.pathname === '/logout' && navigator.serviceWorker) {
+            if (navigator.serviceWorker.controller) {
+                navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_DYNAMIC_CACHE' });
+            }
+        }
+    } catch (e) { /* URL inválida: no bloquear el envío */ }
+}, true);

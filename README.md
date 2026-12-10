@@ -145,14 +145,9 @@ DATABASE_URL=sqlite:///taller.db
 
 1. Abra su navegador web preferido
 2. Navegue a: `http://localhost:5000`
-3. Inicie sesión con las credenciales por defecto:
+3. Inicie sesión con el usuario `admin` y la contraseña que definió en `ADMIN_PASSWORD` (o la aleatoria que imprimió `flask init-db`).
 
-| Campo | Valor |
-|-------|-------|
-| **Usuario** | `admin` |
-| **Contraseña** | `admin123` |
-
-> 🔒 **Recomendación de Seguridad**: Cambie la contraseña inmediatamente después del primer acceso (menú lateral → **Cambiar Clave**). La contraseña por defecto `admin123` reemplazó a la anterior `Taller2026` desde octubre de 2026.
+> 🔒 **Importante**: no existe contraseña fija. Si no definió `ADMIN_PASSWORD`, `init-db` muestra una contraseña aleatoria **una sola vez**. Cámbiela tras el primer acceso (menú lateral → **Cambiar Clave**).
 
 ### Módulos Disponibles
 
@@ -433,6 +428,12 @@ sudo dnf install pango-devel harfbuzz-devel libffi-devel
 - ✅ Validación de entrada de datos
 - ✅ Control de acceso basado en roles
 - ✅ Decoradores de permisos por ruta
+- ✅ Rate limiting persistente de login (5 fallos / 15 min por IP+usuario)
+- ✅ Inventario transaccional: todo cambio de stock deja movimiento
+- ✅ Máquina de estados para órdenes (transiciones validadas)
+- ✅ CSP, `X-Frame-Options`, `no-store` en HTML privado y ProxyFix opcional
+- ✅ Subidas de imagen validadas por contenido real (no solo extensión)
+- ✅ Auditoría inmutable de creación, edición y borrado
 
 ### Cambio de Contraseña de Administrador
 
