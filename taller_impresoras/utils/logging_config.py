@@ -62,6 +62,11 @@ def configurar_logging(app):
                     app.logger.warning(
                         'No se pudo abrir el log %s: %s', ruta, exc)
 
+        # Flask puede haber registrado su propio StreamHandler en app.logger.
+        # Como ahora propaga al logger raíz, dejar ambos duplicaría cada línea.
+        app.logger.handlers.clear()
+        app.logger.propagate = True
+
     @app.before_request
     def _marcar_inicio_peticion():
         g._inicio_peticion = perf_counter()
