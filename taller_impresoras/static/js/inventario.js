@@ -13,6 +13,7 @@ function eliminarPieza(piezaId, nombrePieza) {
             const form = document.createElement('form');
             form.method = 'POST';
             form.action = `/inventario/eliminar/${piezaId}`;
+            agregarCsrfAFormulario(form);
             document.body.appendChild(form);
             form.submit();
         }
@@ -30,6 +31,7 @@ function eliminarCategoria(categoriaId, nombreCategoria) {
             const form = document.createElement('form');
             form.method = 'POST';
             form.action = `/inventario/categorias/eliminar/${categoriaId}`;
+            agregarCsrfAFormulario(form);
             document.body.appendChild(form);
             form.submit();
         }

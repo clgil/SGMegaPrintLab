@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}MegaPrint Lab{% endblock %}</title>
@@ -34,13 +35,13 @@
                 <span>Inicio</span>
             </a>
             {% if current_user.rol == 'administrador' or current_user.rol == 'tecnico' %}
-            <a href="{{ url_for('ordenes.index') }}" class="mobile-nav-item {% if 'ordenes' in request.endpoint %}active{% endif %}" aria-label="Órdenes">
+            <a href="{{ url_for('ordenes.index') }}" class="mobile-nav-item {% if 'ordenes' in (request.endpoint or '') %}active{% endif %}" aria-label="Órdenes">
                 <i class="bi bi-clipboard-check"></i>
                 <span>Órdenes</span>
             </a>
             {% endif %}
             {% if current_user.rol == 'administrador' %}
-            <a href="{{ url_for('clientes.index') }}" class="mobile-nav-item {% if 'clientes' in request.endpoint %}active{% endif %}" aria-label="Clientes">
+            <a href="{{ url_for('clientes.index') }}" class="mobile-nav-item {% if 'clientes' in (request.endpoint or '') %}active{% endif %}" aria-label="Clientes">
                 <i class="bi bi-people"></i>
                 <span>Clientes</span>
             </a>
@@ -49,7 +50,7 @@
                 <span>Más</span>
             </a>
             {% elif current_user.rol == 'tecnico' %}
-            <a href="{{ url_for('dispositivos.index') }}" class="mobile-nav-item {% if 'dispositivos' in request.endpoint %}active{% endif %}" aria-label="Dispositivos">
+            <a href="{{ url_for('dispositivos.index') }}" class="mobile-nav-item {% if 'dispositivos' in (request.endpoint or '') %}active{% endif %}" aria-label="Dispositivos">
                 <i class="bi bi-printer"></i>
                 <span>Equipos</span>
             </a>
@@ -58,7 +59,7 @@
                 <span>Más</span>
             </a>
             {% elif current_user.rol == 'proveedor' %}
-            <a href="{{ url_for('inventario.index') }}" class="mobile-nav-item {% if 'inventario' in request.endpoint %}active{% endif %}" aria-label="Inventario">
+            <a href="{{ url_for('inventario.index') }}" class="mobile-nav-item {% if 'inventario' in (request.endpoint or '') %}active{% endif %}" aria-label="Inventario">
                 <i class="bi bi-box-seam"></i>
                 <span>Inventario</span>
             </a>
@@ -73,68 +74,71 @@
         <div class="mobile-more-menu" id="moreOptionsMenu">
             <div class="mobile-more-menu-content">
                 {% if current_user.rol == 'administrador' %}
-                <a href="{{ url_for('dispositivos.index') }}" class="mobile-more-item {% if 'dispositivos' in request.endpoint %}active{% endif %}">
+                <a href="{{ url_for('dispositivos.index') }}" class="mobile-more-item {% if 'dispositivos' in (request.endpoint or '') %}active{% endif %}">
                     <i class="bi bi-printer"></i>
                     <span>Dispositivos</span>
                 </a>
-                <a href="{{ url_for('inventario.index') }}" class="mobile-more-item {% if 'inventario' in request.endpoint %}active{% endif %}">
+                <a href="{{ url_for('inventario.index') }}" class="mobile-more-item {% if 'inventario' in (request.endpoint or '') %}active{% endif %}">
                     <i class="bi bi-box-seam"></i>
                     <span>Inventario</span>
                 </a>
-                <a href="{{ url_for('tecnicos.index') }}" class="mobile-more-item {% if 'tecnicos' in request.endpoint %}active{% endif %}">
+                <a href="{{ url_for('tecnicos.index') }}" class="mobile-more-item {% if 'tecnicos' in (request.endpoint or '') %}active{% endif %}">
                     <i class="bi bi-tools"></i>
                     <span>Técnicos</span>
                 </a>
-                <a href="{{ url_for('reportes.index') }}" class="mobile-more-item {% if 'reportes' in request.endpoint %}active{% endif %}">
+                <a href="{{ url_for('reportes.index') }}" class="mobile-more-item {% if 'reportes' in (request.endpoint or '') %}active{% endif %}">
                     <i class="bi bi-graph-up"></i>
                     <span>Reportes</span>
                 </a>
-                <a href="{{ url_for('backup.index') }}" class="mobile-more-item {% if 'backup' in request.endpoint %}active{% endif %}">
+                <a href="{{ url_for('backup.index') }}" class="mobile-more-item {% if 'backup' in (request.endpoint or '') %}active{% endif %}">
                     <i class="bi bi-hdd-stack"></i>
                     <span>Respaldo</span>
                 </a>
-                <a href="{{ url_for('proveedores.index') }}" class="mobile-more-item {% if 'proveedores' in request.endpoint %}active{% endif %}">
+                <a href="{{ url_for('proveedores.index') }}" class="mobile-more-item {% if 'proveedores' in (request.endpoint or '') %}active{% endif %}">
                     <i class="bi bi-truck"></i>
                     <span>Proveedores</span>
                 </a>
-                <a href="{{ url_for('contratos.index') }}" class="mobile-more-item {% if 'contratos' in request.endpoint %}active{% endif %}">
+                <a href="{{ url_for('contratos.index') }}" class="mobile-more-item {% if 'contratos' in (request.endpoint or '') %}active{% endif %}">
                     <i class="bi bi-file-earmark-text"></i>
                     <span>Contratos</span>
                 </a>
-                <a href="{{ url_for('auth.configuracion_taller') }}" class="mobile-more-item {% if 'configuracion_taller' in request.endpoint %}active{% endif %}">
+                <a href="{{ url_for('auth.configuracion_taller') }}" class="mobile-more-item {% if 'configuracion_taller' in (request.endpoint or '') %}active{% endif %}">
                     <i class="bi bi-gear"></i>
                     <span>Configuración</span>
                 </a>
                 {% elif current_user.rol == 'tecnico' %}
-                <a href="{{ url_for('inventario.index') }}" class="mobile-more-item {% if 'inventario' in request.endpoint %}active{% endif %}">
+                <a href="{{ url_for('inventario.index') }}" class="mobile-more-item {% if 'inventario' in (request.endpoint or '') %}active{% endif %}">
                     <i class="bi bi-box-seam"></i>
                     <span>Inventario</span>
                 </a>
                 {% elif current_user.rol == 'proveedor' %}
-                <a href="{{ url_for('inventario.index') }}" class="mobile-more-item {% if 'inventario' in request.endpoint %}active{% endif %}">
+                <a href="{{ url_for('inventario.index') }}" class="mobile-more-item {% if 'inventario' in (request.endpoint or '') %}active{% endif %}">
                     <i class="bi bi-box-seam"></i>
                     <span>Inventario</span>
                 </a>
                 {% endif %}
                 <div class="mobile-more-divider"></div>
-                <a href="{{ url_for('auth.cambiar_password') }}" class="mobile-more-item {% if 'cambiar_password' in request.endpoint %}active{% endif %}">
+                <a href="{{ url_for('auth.cambiar_password') }}" class="mobile-more-item {% if 'cambiar_password' in (request.endpoint or '') %}active{% endif %}">
                     <i class="bi bi-key"></i>
                     <span>Cambiar Clave</span>
                 </a>
                 {% if current_user.rol == 'administrador' %}
-                <a href="{{ url_for('usuarios.index') }}" class="mobile-more-item {% if 'usuarios' in request.endpoint %}active{% endif %}">
+                <a href="{{ url_for('usuarios.index') }}" class="mobile-more-item {% if 'usuarios' in (request.endpoint or '') %}active{% endif %}">
                     <i class="bi bi-person-gear"></i>
                     <span>Usuarios</span>
                 </a>
                 {% endif %}
-                <a href="{{ url_for('ayuda.index') }}" class="mobile-more-item {% if 'ayuda' in request.endpoint %}active{% endif %}">
+                <a href="{{ url_for('ayuda.index') }}" class="mobile-more-item {% if 'ayuda' in (request.endpoint or '') %}active{% endif %}">
                     <i class="bi bi-question-circle"></i>
                     <span>Ayuda</span>
                 </a>
-                <a href="{{ url_for('auth.logout') }}" class="mobile-more-item logout-item">
-                    <i class="bi bi-box-arrow-right"></i>
-                    <span>Cerrar Sesión</span>
-                </a>
+                <form method="POST" action="{{ url_for('auth.logout') }}" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="mobile-more-item logout-item" style="background:none;border:none;width:100%;text-align:left;">
+                        <i class="bi bi-box-arrow-right"></i>
+                        <span>Cerrar Sesión</span>
+                    </button>
+                </form>
             </div>
         </div>
     </nav>
@@ -201,7 +205,7 @@
             </li>
             {% if current_user.rol == 'administrador' or current_user.rol == 'tecnico' %}
             <li class="nav-item">
-                <a class="nav-link {% if 'ordenes' in request.endpoint %}active{% endif %}" href="{{ url_for('ordenes.index') }}">
+                <a class="nav-link {% if 'ordenes' in (request.endpoint or '') %}active{% endif %}" href="{{ url_for('ordenes.index') }}">
                     <i class="bi bi-clipboard-check nav-icon"></i>
                     <span class="nav-text">Órdenes</span>
                 </a>
@@ -209,7 +213,7 @@
             {% endif %}
             {% if current_user.rol == 'administrador' %}
             <li class="nav-item">
-                <a class="nav-link {% if 'clientes' in request.endpoint %}active{% endif %}" href="{{ url_for('clientes.index') }}">
+                <a class="nav-link {% if 'clientes' in (request.endpoint or '') %}active{% endif %}" href="{{ url_for('clientes.index') }}">
                     <i class="bi bi-people nav-icon"></i>
                     <span class="nav-text">Clientes</span>
                 </a>
@@ -217,7 +221,7 @@
             {% endif %}
             {% if current_user.rol == 'administrador' or current_user.rol == 'tecnico' %}
             <li class="nav-item">
-                <a class="nav-link {% if 'dispositivos' in request.endpoint %}active{% endif %}" href="{{ url_for('dispositivos.index') }}">
+                <a class="nav-link {% if 'dispositivos' in (request.endpoint or '') %}active{% endif %}" href="{{ url_for('dispositivos.index') }}">
                     <i class="bi bi-printer nav-icon"></i>
                     <span class="nav-text">Dispositivos</span>
                 </a>
@@ -225,7 +229,7 @@
             {% endif %}
             {% if current_user.rol == 'administrador' or current_user.rol == 'tecnico' or current_user.rol == 'proveedor' %}
             <li class="nav-item">
-                <a class="nav-link {% if 'inventario' in request.endpoint %}active{% endif %}" href="{{ url_for('inventario.index') }}">
+                <a class="nav-link {% if 'inventario' in (request.endpoint or '') %}active{% endif %}" href="{{ url_for('inventario.index') }}">
                     <i class="bi bi-box-seam nav-icon"></i>
                     <span class="nav-text">Inventario</span>
                 </a>
@@ -233,7 +237,7 @@
             {% endif %}
             {% if current_user.rol == 'administrador' %}
             <li class="nav-item">
-                <a class="nav-link {% if 'tecnicos' in request.endpoint %}active{% endif %}" href="{{ url_for('tecnicos.index') }}">
+                <a class="nav-link {% if 'tecnicos' in (request.endpoint or '') %}active{% endif %}" href="{{ url_for('tecnicos.index') }}">
                     <i class="bi bi-tools nav-icon"></i>
                     <span class="nav-text">Técnicos</span>
                 </a>
@@ -241,7 +245,7 @@
             {% endif %}
             {% if current_user.rol == 'administrador' %}
             <li class="nav-item">
-                <a class="nav-link {% if 'reportes' in request.endpoint %}active{% endif %}" href="{{ url_for('reportes.index') }}">
+                <a class="nav-link {% if 'reportes' in (request.endpoint or '') %}active{% endif %}" href="{{ url_for('reportes.index') }}">
                     <i class="bi bi-graph-up nav-icon"></i>
                     <span class="nav-text">Reportes</span>
                 </a>
@@ -249,7 +253,7 @@
             {% endif %}
             {% if current_user.rol == 'administrador' %}
             <li class="nav-item">
-                <a class="nav-link {% if 'backup' in request.endpoint %}active{% endif %}" href="{{ url_for('backup.index') }}">
+                <a class="nav-link {% if 'backup' in (request.endpoint or '') %}active{% endif %}" href="{{ url_for('backup.index') }}">
                     <i class="bi bi-hdd-stack nav-icon"></i>
                     <span class="nav-text">Respaldo</span>
                 </a>
@@ -257,7 +261,7 @@
             {% endif %}
             {% if current_user.rol == 'administrador' %}
             <li class="nav-item">
-                <a class="nav-link {% if 'proveedores' in request.endpoint %}active{% endif %}" href="{{ url_for('proveedores.index') }}">
+                <a class="nav-link {% if 'proveedores' in (request.endpoint or '') %}active{% endif %}" href="{{ url_for('proveedores.index') }}">
                     <i class="bi bi-truck nav-icon"></i>
                     <span class="nav-text">Proveedores</span>
                 </a>
@@ -265,7 +269,7 @@
             {% endif %}
             {% if current_user.rol == 'administrador' %}
             <li class="nav-item">
-                <a class="nav-link {% if 'contratos' in request.endpoint %}active{% endif %}" href="{{ url_for('contratos.index') }}">
+                <a class="nav-link {% if 'contratos' in (request.endpoint or '') %}active{% endif %}" href="{{ url_for('contratos.index') }}">
                     <i class="bi bi-file-earmark-text nav-icon"></i>
                     <span class="nav-text">Contratos</span>
                 </a>
@@ -273,7 +277,7 @@
             {% endif %}
             {% if current_user.rol == 'administrador' %}
             <li class="nav-item">
-                <a class="nav-link {% if 'configuracion_taller' in request.endpoint %}active{% endif %}" href="{{ url_for('auth.configuracion_taller') }}">
+                <a class="nav-link {% if 'configuracion_taller' in (request.endpoint or '') %}active{% endif %}" href="{{ url_for('auth.configuracion_taller') }}">
                     <i class="bi bi-gear nav-icon"></i>
                     <span class="nav-text">Configuración</span>
                 </a>
@@ -283,14 +287,14 @@
             <div class="nav-section-title">Administración</div>
             
             <li class="nav-item">
-                <a class="nav-link {% if 'cambiar_password' in request.endpoint %}active{% endif %}" href="{{ url_for('auth.cambiar_password') }}">
+                <a class="nav-link {% if 'cambiar_password' in (request.endpoint or '') %}active{% endif %}" href="{{ url_for('auth.cambiar_password') }}">
                     <i class="bi bi-key nav-icon"></i>
                     <span class="nav-text">Cambiar Clave</span>
                 </a>
             </li>
             {% if current_user.rol == 'administrador' %}
             <li class="nav-item">
-                <a class="nav-link {% if 'auditoria' in request.endpoint %}active{% endif %}" href="{{ url_for('auditoria.index') }}">
+                <a class="nav-link {% if 'auditoria' in (request.endpoint or '') %}active{% endif %}" href="{{ url_for('auditoria.index') }}">
                     <i class="bi bi-shield-lock nav-icon"></i>
                     <span class="nav-text">Auditoría</span>
                 </a>
@@ -298,23 +302,26 @@
             {% endif %}
             {% if current_user.rol == 'administrador' %}
             <li class="nav-item">
-                <a class="nav-link {% if 'usuarios' in request.endpoint %}active{% endif %}" href="{{ url_for('usuarios.index') }}">
+                <a class="nav-link {% if 'usuarios' in (request.endpoint or '') %}active{% endif %}" href="{{ url_for('usuarios.index') }}">
                     <i class="bi bi-person-gear nav-icon"></i>
                     <span class="nav-text">Usuarios</span>
                 </a>
             </li>
             {% endif %}
             <li class="nav-item">
-                <a class="nav-link {% if 'ayuda' in request.endpoint %}active{% endif %}" href="{{ url_for('ayuda.index') }}">
+                <a class="nav-link {% if 'ayuda' in (request.endpoint or '') %}active{% endif %}" href="{{ url_for('ayuda.index') }}">
                     <i class="bi bi-question-circle nav-icon"></i>
                     <span class="nav-text">Ayuda</span>
                 </a>
             </li>
             <li class="nav-item mt-3">
-                <a class="nav-link" href="{{ url_for('auth.logout') }}" style="color: var(--danger);">
-                    <i class="bi bi-box-arrow-right nav-icon"></i>
-                    <span class="nav-text">Cerrar Sesión</span>
-                </a>
+                <form method="POST" action="{{ url_for('auth.logout') }}" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="nav-link" style="color: var(--danger); background:none; border:none; width:100%; text-align:left;">
+                        <i class="bi bi-box-arrow-right nav-icon"></i>
+                        <span class="nav-text">Cerrar Sesión</span>
+                    </button>
+                </form>
             </li>
         </ul>
     </nav>

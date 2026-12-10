@@ -138,7 +138,7 @@ function initCommandPalette() {
         
         // Acciones (ejecutadas en el cliente)
         { id: 'modo-oscuro',      title: 'Alternar modo oscuro',     subtitle: 'Cambiar tema claro/oscuro',     category: 'Acciones', icon: '🌗', action: 'toggleTheme' },
-        { id: 'salir',            title: 'Cerrar sesión',            subtitle: 'Salir del sistema',             category: 'Acciones', icon: '🚪', url: '/logout' },
+        { id: 'salir',            title: 'Cerrar sesión',            subtitle: 'Salir del sistema',             category: 'Acciones', icon: '🚪', action: 'logout' },
     ];
     
     // ---- Filtrar comandos disponibles según el rol del usuario ----
@@ -362,6 +362,23 @@ function initCommandPalette() {
             case 'toggleTheme': {
                 const toggle = document.getElementById('themeToggle');
                 if (toggle) toggle.click();
+                break;
+            }
+            case 'logout': {
+                // /logout es POST + CSRF: construir y enviar un formulario.
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = '/logout';
+                const token = document.querySelector('meta[name="csrf-token"]');
+                if (token) {
+                    const hidden = document.createElement('input');
+                    hidden.type = 'hidden';
+                    hidden.name = 'csrf_token';
+                    hidden.value = token.content;
+                    form.appendChild(hidden);
+                }
+                document.body.appendChild(form);
+                form.submit();
                 break;
             }
         }

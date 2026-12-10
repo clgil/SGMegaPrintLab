@@ -6,6 +6,7 @@ from flask import Blueprint, render_template, request, make_response, jsonify, r
 from flask_login import login_required, current_user
 from models import db, Orden, Pieza, MovimientoInventario, Cliente, Gasto, Configuracion, parsear_fecha_form
 from datetime import date, datetime
+import csv
 import io
 from routes.decorators import rol_requerido
 
@@ -21,6 +22,42 @@ def _rango_fechas_form(fecha_inicio_raw, fecha_fin_raw):
     fi = parsear_fecha_form(fecha_inicio_raw, tipo='date')
     ff = parsear_fecha_form(fecha_fin_raw, tipo='date')
     return fi, ff
+
+
+def _rango_desde_request():
+    """Lee y valida fecha_inicio/fecha_fin de la query string (exportaciones)."""
+    fi_raw = request.args.get('fecha_inicio')
+    ff_raw = request.args.get('fecha_fin')
+    if not fi_raw or not ff_raw:
+        raise ValueError('Debe indicar fecha_inicio y fecha_fin')
+    fi, ff = _rango_fechas_form(fi_raw, ff_raw)
+    if fi is None or ff is None:
+        raise ValueError('Rango de fechas incompleto')
+    if ff < fi:
+        fi, ff = ff, fi
+    return fi, ff
+
+
+def _csv_celda(valor):
+    """Escapa valores que podrían ejecutarse como fórmula en Excel/LibreOffice."""
+    texto = '' if valor is None else str(valor)
+    if texto.startswith(('=', '+', '-', '@', chr(9), chr(13))):
+        texto = "'" + texto
+    return texto
+
+
+def _respuesta_csv(encabezado, filas, nombre_archivo):
+    """Construye una respuesta CSV correcta (comillas, BOM UTF-8, fórmulas)."""
+    output = io.StringIO(newline='')
+    writer = csv.writer(output)
+    writer.writerow(encabezado)
+    for fila in filas:
+        writer.writerow([_csv_celda(v) for v in fila])
+    contenido = (chr(0xFEFF) + output.getvalue()).encode('utf-8')
+    response = make_response(contenido)
+    response.headers['Content-Type'] = 'text/csv; charset=utf-8'
+    response.headers['Content-Disposition'] = f'attachment; filename={nombre_archivo}'
+    return response
 
 
 @reportes_bp.route('/')
@@ -223,34 +260,36 @@ def clientes_activos():
 @reportes_bp.route('/exportar_csv/<tipo>')
 @rol_requerido(['administrador'])
 def exportar_csv(tipo):
-    """Exportar reporte a CSV"""
+    """Exportar reporte a CSV (fechas validadas, CSV escapado y con BOM)."""
     from sqlalchemy import func
-    
+
     if tipo == 'ingresos':
-        fecha_inicio = request.args.get('fecha_inicio')
-        fecha_fin = request.args.get('fecha_fin')
-        
+        try:
+            fecha_inicio, fecha_fin = _rango_desde_request()
+        except ValueError as e:
+            flash('Rango de fechas inválido: ' + str(e), 'danger')
+            return redirect(url_for('reportes.ingresos'))
+
         ordenes = Orden.query.filter(
             Orden.estado == 'Entregado',
             Orden.fecha_entrega >= fecha_inicio,
             Orden.fecha_entrega <= fecha_fin
         ).all()
-        
-        # Crear CSV
-        output = io.StringIO()
-        output.write('Número Orden,Fecha,Cliente,Total\n')
-        for o in ordenes:
-            output.write(f'{o.numero_orden},{o.fecha_entrega},{o.cliente.nombre},{o.costo_total:.2f}\n')
-        
-        response = make_response(output.getvalue())
-        response.headers['Content-Type'] = 'text/csv'
-        response.headers['Content-Disposition'] = f'attachment; filename=ingresos_{fecha_inicio}_{fecha_fin}.csv'
-        return response
-    
-    elif tipo == 'piezas':
-        fecha_inicio = request.args.get('fecha_inicio')
-        fecha_fin = request.args.get('fecha_fin')
-        
+
+        filas = [
+            [o.numero_orden, o.fecha_entrega, o.cliente.nombre if o.cliente else '', f'{o.costo_total:.2f}']
+            for o in ordenes
+        ]
+        nombre = f'ingresos_{fecha_inicio.isoformat()}_{fecha_fin.isoformat()}.csv'
+        return _respuesta_csv(['Número Orden', 'Fecha', 'Cliente', 'Total'], filas, nombre)
+
+    if tipo == 'piezas':
+        try:
+            fecha_inicio, fecha_fin = _rango_desde_request()
+        except ValueError as e:
+            flash('Rango de fechas inválido: ' + str(e), 'danger')
+            return redirect(url_for('reportes.piezas_utilizadas'))
+
         resultados = db.session.query(
             Pieza.nombre,
             Pieza.unidad,
@@ -260,18 +299,11 @@ def exportar_csv(tipo):
             Orden.fecha_entrega >= fecha_inicio,
             Orden.fecha_entrega <= fecha_fin
         ).group_by(Pieza.id).order_by(func.sum(MovimientoInventario.cantidad).desc()).all()
-        
-        # Crear CSV
-        output = io.StringIO()
-        output.write('Pieza,Unidad,Cantidad Total\n')
-        for r in resultados:
-            output.write(f'{r.nombre},{r.unidad},{r.cantidad_total}\n')
-        
-        response = make_response(output.getvalue())
-        response.headers['Content-Type'] = 'text/csv'
-        response.headers['Content-Disposition'] = f'attachment; filename=piezas_{fecha_inicio}_{fecha_fin}.csv'
-        return response
-    
+
+        filas = [[r.nombre, r.unidad, r.cantidad_total] for r in resultados]
+        nombre = f'piezas_{fecha_inicio.isoformat()}_{fecha_fin.isoformat()}.csv'
+        return _respuesta_csv(['Pieza', 'Unidad', 'Cantidad Total'], filas, nombre)
+
     flash('Tipo de reporte no válido', 'danger')
     return redirect(url_for('reportes.index'))
 
@@ -284,8 +316,11 @@ def exportar_pdf(tipo):
     from services.pdf_service import pdf_service
 
     if tipo == 'ingresos':
-        fecha_inicio = request.args.get('fecha_inicio')
-        fecha_fin = request.args.get('fecha_fin')
+        try:
+            fecha_inicio, fecha_fin = _rango_desde_request()
+        except ValueError as e:
+            flash('Rango de fechas inválido: ' + str(e), 'danger')
+            return redirect(url_for('reportes.ingresos'))
 
         ordenes = Orden.query.filter(
             Orden.estado == 'Entregado',
@@ -326,8 +361,11 @@ def exportar_pdf(tipo):
         )
 
     elif tipo == 'piezas':
-        fecha_inicio = request.args.get('fecha_inicio')
-        fecha_fin = request.args.get('fecha_fin')
+        try:
+            fecha_inicio, fecha_fin = _rango_desde_request()
+        except ValueError as e:
+            flash('Rango de fechas inválido: ' + str(e), 'danger')
+            return redirect(url_for('reportes.piezas_utilizadas'))
 
         resultados = db.session.query(
             Pieza.nombre,

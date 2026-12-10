@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)
+![Python](https://img.shields.io/badge/Python-3.9+-blue.svg)
 ![Flask](https://img.shields.io/badge/Flask-3.0.0-green.svg)
 ![SQLite](https://img.shields.io/badge/SQLite-Lightweight-orange.svg)
 ![License](https://img.shields.io/badge/License-Internal-red.svg)
@@ -45,7 +45,7 @@ SGMegaPrintLab es un sistema informático **100% offline** diseñado para automa
 | 💰 **Moneda CUP** | Todos los precios en pesos cubanos |
 | 🔒 **Respaldo USB** | Copia de seguridad sencilla en memoria externa |
 | 📊 **Reportes CSV** | Exportación de datos para análisis externo |
-| 🔐 **Seguridad** | Contraseñas con hash bcrypt y sesiones protegidas |
+| 🔐 **Seguridad** | Hash de contraseña con Werkzeug (scrypt), CSRF y sesiones protegidas |
 
 ---
 
@@ -62,7 +62,7 @@ SGMegaPrintLab es un sistema informático **100% offline** diseñado para automa
 
 ### Software
 
-- **Python**: 3.8 o superior
+- **Python**: 3.9 o superior
 - **Sistema Operativo**: 
   - Windows 7/10/11
   - Linux (Ubuntu, Nova)
@@ -374,7 +374,7 @@ Ejecutados desde `taller_impresoras/` con el entorno virtual activado:
 
 ### La aplicación no inicia
 
-1. Verifique que Python 3.8+ esté instalado:
+1. Verifique que Python 3.9+ esté instalado:
    ```bash
    python --version
    ```
@@ -427,7 +427,7 @@ sudo dnf install pango-devel harfbuzz-devel libffi-devel
 
 ## 🔐 Seguridad
 
-- ✅ Contraseñas almacenadas con hash **bcrypt**
+- ✅ Contraseñas almacenadas con hash seguro de **Werkzeug (scrypt)**
 - ✅ Sesiones protegidas con clave secreta configurable
 - ✅ Protección contra CSRF en formularios
 - ✅ Validación de entrada de datos
@@ -469,8 +469,8 @@ flask crear-usuario --nombre "Admin" --usuario admin2 --rol administrador
 | alembic | 1.16.5 | Motor de migraciones subyacente |
 | Mako | 1.3.10 | Plantillas de Alembic |
 | Flask-Login | 0.6.3 | Gestión de sesiones |
-| bcrypt | 4.1.2 | Hash de contraseñas |
-| Werkzeug | 3.0.1 | Utilidades web |
+| Flask-WTF | 1.2.2 | Protección CSRF de formularios |
+| Werkzeug | 3.0.1 | Utilidades web y hash de contraseñas |
 | python-dotenv | 1.0.0 | Variables de entorno |
 | fpdf2 | 2.8.7 | Generación de PDFs (única librería de PDF del proyecto) |
 

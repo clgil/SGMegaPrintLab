@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Respaldos Disponibles - Taller de Impresoras{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>💾 Respaldos disponibles</h1>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('backup.index') }}" class="btn btn-secondary">
+                <i class="bi bi-arrow-left me-1"></i> Volver
+            </a>
+            <form method="POST" action="{{ url_for('backup.crear') }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-download me-1"></i> Crear respaldo ahora
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header">
+            <i class="bi bi-hdd-stack me-1"></i> Archivos de respaldo
+            <span class="badge bg-secondary ms-2">{{ backups|length }}</span>
+        </div>
+        <div class="card-body p-0">
+            {% if backups %}
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Archivo</th>
+                            <th>Fecha</th>
+                            <th class="text-end">Tamaño</th>
+                            <th class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for backup in backups %}
+                        <tr>
+                            <td><code>{{ backup.nombre }}</code></td>
+                            <td>{{ backup.fecha }}</td>
+                            <td class="text-end">{{ (backup.tamaño / 1024)|round(1) }} KB</td>
+                            <td class="text-end">
+                                <a href="{{ url_for('backup.descargar_archivo', nombre=backup.nombre) }}"
+                                   class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-download"></i> Descargar
+                                </a>
+                                <form method="POST"
+                                      action="{{ url_for('backup.eliminar', nombre=backup.nombre) }}"
+                                      class="d-inline"
+                                      onsubmit="return confirm('¿Eliminar el respaldo {{ backup.nombre }}?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                                        <i class="bi bi-trash"></i> Eliminar
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="p-5 text-center text-muted">
+                <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                No hay respaldos todavía. Use «Crear respaldo ahora».
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

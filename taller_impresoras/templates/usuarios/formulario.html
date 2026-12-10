@@ -12,6 +12,7 @@
                 </div>
                 <div class="card-body">
                     <form method="POST" action="{% if usuario %}{{ url_for('usuarios.editar', id=usuario.id) }}{% else %}{{ url_for('usuarios.nuevo') }}{% endif %}" id="usuarioForm">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="mb-3">
                             <label for="nombre" class="form-label">Nombre Completo *</label>
                             <input type="text" class="form-control form-control-lg" id="nombre" name="nombre" value="{{ usuario.nombre if usuario else '' }}" required autofocus>

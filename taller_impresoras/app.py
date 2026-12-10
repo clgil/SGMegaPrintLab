@@ -14,6 +14,7 @@ from datetime import date, datetime
 # Importar configuración
 from config import config
 from services.extensions import db, login_manager, migrate, init_extensions
+from flask_wtf.csrf import CSRFError
 
 # Importar modelos después de inicializar db
 from models import Usuario, Cliente, Dispositivo, Tecnico, CategoriaPieza, Pieza, Orden, OrdenPieza, MovimientoInventario, Configuracion, Gasto, Proveedor, Contrato, OrdenNota, AuditLog
@@ -29,10 +30,17 @@ def create_app(config_name=None):
         config_name = os.getenv('FLASK_ENV', 'development')
     
     app = Flask(__name__)
-    
-    # Cargar configuración
-    app.config.from_object(config[config_name])
-    
+
+    # Cargar configuración. Si el nombre es inválido, usar development.
+    config_cls = config.get(config_name, config['default'])
+    app.config.from_object(config_cls)
+
+    # Validaciones específicas del entorno. ProductionConfig.init_app() aborta
+    # el arranque si SECRET_KEY falta o es la clave de ejemplo.
+    init_app = getattr(config_cls, 'init_app', None)
+    if callable(init_app):
+        init_app(app)
+
     # Inicializar extensiones (SQLAlchemy, Flask-Login y Flask-Migrate/Alembic).
     # migrate.init_app() se ejecuta dentro de init_extensions: los comandos
     # `flask db init | migrate | upgrade | downgrade` quedan disponibles.
@@ -88,6 +96,17 @@ def create_app(config_name=None):
     app.template_filter('fmt_fecha_hora')(fmt_fecha_hora)
     app.template_filter('fecha_input')(fecha_input)
     app.template_filter('datetime_input')(datetime_input)
+
+    # Cabeceras de seguridad básicas (defensa en profundidad). No se fija CSP
+    # todavía porque las plantillas usan scripts/estilos inline; se puede
+    # endurecer en la fase 2.
+    @app.after_request
+    def _cabeceras_seguridad(response):
+        response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+        response.headers.setdefault('X-Frame-Options', 'DENY')
+        response.headers.setdefault('Referrer-Policy', 'same-origin')
+        response.headers.setdefault('Permissions-Policy', 'geolocation=(), microphone=()')
+        return response
 
     return app
 
@@ -241,8 +260,14 @@ def register_main_routes(app):
                 context['mis_ordenes'] = Orden.query.filter_by(cliente_id=current_user.cliente_id).order_by(Orden.fecha_entrada.desc()).limit(5).all()
                 context['total_ordenes_cliente'] = Orden.query.filter_by(cliente_id=current_user.cliente_id).count()
                 context['total_dispositivos_cliente'] = Dispositivo.query.filter_by(cliente_id=current_user.cliente_id).count()
-                context['ordenes_pendientes_cliente'] = Orden.query.filter_by(cliente_id=current_user.cliente_id, estado='Pendiente').count()
-                context['ordenes_reparacion_cliente'] = Orden.query.filter_by(cliente_id=current_user.cliente_id, estado='En reparación').count()
+                context['ordenes_pendientes_cliente'] = Orden.query.filter(
+                    Orden.cliente_id == current_user.cliente_id,
+                    Orden.estado.in_(['Recibido', 'En diagnostico', 'Esperando piezas'])
+                ).count()
+                context['ordenes_reparacion_cliente'] = Orden.query.filter(
+                    Orden.cliente_id == current_user.cliente_id,
+                    Orden.estado.in_(['En reparacion', 'Listo para entregar'])
+                ).count()
                 context['ordenes_completadas_cliente'] = Orden.query.filter_by(cliente_id=current_user.cliente_id, estado='Entregado').count()
                 context['total_ordenes_activas'] = Orden.query.filter_by(cliente_id=current_user.cliente_id).filter(Orden.estado.in_(['Recibido', 'En diagnostico', 'Esperando piezas', 'En reparacion', 'Listo para entregar'])).count()
         
@@ -277,6 +302,15 @@ def register_main_routes(app):
         db.session.rollback()
         return render_template('error.html', error='Error interno del servidor'), 500
 
+    # Token CSRF ausente/expirado: mensaje claro en lugar de un 400 críptico.
+    @app.errorhandler(CSRFError)
+    def csrf_error(error):
+        return render_template(
+            'error.html',
+            error='El formulario expiró o el token de seguridad no es válido. '
+                  'Recargue la página e intente de nuevo.'
+        ), 400
+
 
 def register_cli_commands(app):
     """Registra los comandos CLI de la aplicación"""
@@ -302,7 +336,11 @@ def register_cli_commands(app):
             print("  (init-db solo crea datos iniciales, ya NO crea tablas)")
             return
 
-        # Crear administrador por defecto si no existe
+        # Crear administrador por defecto si no existe.
+        # NUNCA usar una contraseña fija conocida. Se toma de ADMIN_PASSWORD
+        # si está definida; en caso contrario se genera una aleatoria que se
+        # muestra UNA sola vez por consola y debe cambiarse al primer acceso.
+        import secrets
         admin = Usuario.query.filter_by(usuario='admin').first()
         if not admin:
             admin = Usuario(
@@ -311,9 +349,15 @@ def register_cli_commands(app):
                 rol='administrador',
                 activo=1
             )
-            admin.set_password('admin123')
+            password_inicial = os.getenv('ADMIN_PASSWORD') or secrets.token_urlsafe(9)
+            admin.set_password(password_inicial)
             db.session.add(admin)
-            print("✓ Usuario administrador creado (usuario: admin, contraseña: admin123)")
+            print("✓ Usuario administrador creado (usuario: admin)")
+            if os.getenv('ADMIN_PASSWORD'):
+                print("  Contraseña tomada de la variable de entorno ADMIN_PASSWORD.")
+            else:
+                print(f"  Contraseña inicial generada: {password_inicial}")
+                print("  ⚠️  Guárdela ahora: no se volverá a mostrar. Cámbiela al entrar.")
         
         # Crear configuraciones por defecto
         config_vals = {
@@ -478,6 +522,11 @@ def register_cli_commands(app):
             return v.isoformat()  # date -> 'YYYY-MM-DD'
 
         engine = db.engine
+        # SQLAlchemy 2.x: Engine.execute() fue eliminado. Usamos una conexión
+        # explícita; en modo real abrimos una transacción que se confirma al
+        # final, y en dry-run solo leemos.
+        conn = engine.connect()
+        trans = None if dry_run else conn.begin()
         tablas_existentes = set(inspect(engine).get_table_names())
         total_actualizados, total_validos, total_invalidos = 0, 0, 0
         estilo = click.style
@@ -496,7 +545,7 @@ def register_cli_commands(app):
                 if col not in cols_reales:
                     click.echo(estilo(f'– {tabla}.{col} no existe, se omite.', fg='yellow'))
                     continue
-                tipo_sql = (cols_reales[col]['type'] or '').upper()
+                tipo_sql = type(cols_reales[col]['type']).__name__.upper()
                 if tipo_sql in ('DATE', 'DATETIME', 'TIMESTAMP'):
                     click.echo(estilo(f'✓ {tabla}.{col} ya está tipada ({tipo_sql}).', fg='green'))
                     total_validos += 1
@@ -506,7 +555,7 @@ def register_cli_commands(app):
             if not a_convertir:
                 continue
 
-            filas = engine.execute(text(f'SELECT * FROM "{tabla}"')).mappings().all()
+            filas = conn.execute(text(f'SELECT * FROM "{tabla}"')).mappings().all()
             click.echo(f'\n→ Migrando tabla "{tabla}" ({len(filas)} filas, '
                        f'columnas: {", ".join(a_convertir)})')
 
@@ -535,24 +584,23 @@ def register_cli_commands(app):
                         sets = ', '.join(f'"{c}" = :{c}' for c in cambios)
                         params = dict(cambios)
                         params['_pk'] = fila[col_pk]
-                        engine.execute(
+                        conn.execute(
                             text(f'UPDATE "{tabla}" SET {sets} WHERE "{col_pk}" = :_pk'),
                             params)
 
         if dry_run:
-            db.session.rollback()
             click.echo(estilo(f'\n[dry-run] Sin cambios escritos. Filas que se '
                               f'actualizarían: {total_actualizados}', fg='cyan'))
         else:
-            # SQLAlchemy 2.x: el commit se hace a través de la conexión de la sesión
-            db.session.commit()
+            trans.commit()
             click.echo(estilo(f'\n✓ Migración fix-dates completada: '
                               f'{total_actualizados} filas actualizadas, '
                               f'{total_validos} columnas ya tipadas, '
                               f'{total_invalidos} valores ilegibles conservados.',
                               fg='green'))
             click.echo('Nota: verifique que el modelo use db.Date/db.DateTime y '
-                       'ejecute `flask db-upgrade` si adopta Flask-Migrate.')
+                       'ejecute `flask db upgrade` si adopta Flask-Migrate.')
+        conn.close()
 
 
 # Crear instancia de la aplicación
@@ -569,9 +617,8 @@ if __name__ == '__main__':
             print("⚠  ADVERTENCIA: la base de datos no parece estar migrada.")
             print("   Ejecute:  flask db upgrade   (ver install.sh / install.bat)")
 
-    # Escuchar en todas las interfaces (0.0.0.0) para que el servidor de
-    # Termux/Android sea accesible desde la red local (ej. http://192.168.x.x:5000).
-    # Chrome sigue tratando 127.0.0.1/localhost como origen seguro (secure
-    # context), por lo que la PWA se puede instalar sin HTTPS.
-    # Puede sobreescribirse con la variable de entorno FLASK_HOST.
-    app.run(host=os.getenv('FLASK_HOST', '0.0.0.0'), port=5000, debug=False)
+    # Por defecto escuchar SOLO en localhost. Para exponerlo en la red local
+    # (Termux/Android, LAN del taller) hay que optar explícitamente por ello:
+    #   FLASK_HOST=0.0.0.0 python app.py
+    # En producción real use Gunicorn detrás de Nginx (ver DESPLEGAR.md).
+    app.run(host=os.getenv('FLASK_HOST', '127.0.0.1'), port=int(os.getenv('FLASK_PORT', '5000')), debug=False)

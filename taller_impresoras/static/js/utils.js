@@ -4,6 +4,28 @@
  */
 
 /**
+ * Devuelve el token CSRF inyectado en <meta name="csrf-token"> (base.html).
+ * @returns {string}
+ */
+function getCsrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.content : '';
+}
+
+/**
+ * Añade el campo oculto csrf_token a un formulario creado dinámicamente.
+ * @param {HTMLFormElement} form
+ */
+function agregarCsrfAFormulario(form) {
+    if (!form || form.querySelector('input[name="csrf_token"]')) return;
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'csrf_token';
+    input.value = getCsrfToken();
+    form.appendChild(input);
+}
+
+/**
  * Muestra un diálogo de confirmación personalizado
  * @param {string} mensaje - Mensaje a mostrar
  * @param {string} titulo - Título del diálogo (opcional)

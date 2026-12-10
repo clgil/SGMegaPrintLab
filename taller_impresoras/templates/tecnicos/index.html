@@ -37,6 +37,7 @@
                             <td>
                                 <a href="{{ url_for('tecnicos.editar', id=tecnico.id) }}" class="btn btn-sm btn-outline-secondary">✏️ Editar</a>
                                 <form action="{{ url_for('tecnicos.eliminar', id=tecnico.id) }}" method="POST" class="d-inline delete-form">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <button type="submit" class="btn btn-sm btn-outline-danger">🗑️ Eliminar</button>
                                 </form>
                             </td>

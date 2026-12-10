@@ -22,6 +22,13 @@ depends_on = None
 
 def upgrade():
     # ### Bitácora de auditoría (append-only, solo lectura desde la UI) ###
+    # Idempotente: en bases legadas los hooks de SQLAlchemy pueden haber
+    # creado `audit_log` antes de aplicar esta migración. Evitamos fallar.
+    from sqlalchemy import inspect
+    bind = op.get_bind()
+    if 'audit_log' in inspect(bind).get_table_names():
+        return
+
     op.create_table('audit_log',
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('user_id', sa.Integer(), nullable=True),

@@ -2,8 +2,8 @@
 Servicios de negocio para el sistema de gestión de taller
 Estos servicios encapsulan la lógica de negocio separándola de las rutas
 """
-from datetime import datetime, timedelta
-from models import db, Orden, Pieza, Gasto, Configuracion, Cliente, Dispositivo, Tecnico, Usuario
+from datetime import datetime, timedelta, date
+from models import db, Orden, Pieza, Gasto, Configuracion, Cliente, Dispositivo, Tecnico, Usuario, parsear_fecha_form
 
 
 class DashboardService:
@@ -24,8 +24,22 @@ class DashboardService:
             fecha_inicio_dt = ahora.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
             fecha_fin_dt = ahora
         elif filtro_periodo == 'personalizado' and fecha_inicio and fecha_fin:
-            fecha_inicio_dt = datetime.strptime(fecha_inicio, '%Y-%m-%d')
-            fecha_fin_dt = datetime.strptime(fecha_fin, '%Y-%m-%d')
+            # Las fechas llegan de <input type=date>. Validar sin lanzar 500.
+            try:
+                fi = parsear_fecha_form(fecha_inicio, tipo='date')
+                ff = parsear_fecha_form(fecha_fin, tipo='date')
+            except ValueError:
+                fi = ff = None
+            if fi and ff:
+                if ff < fi:
+                    fi, ff = ff, fi
+                fecha_inicio_dt = datetime.combine(fi, datetime.min.time())
+                fecha_fin_dt = datetime.combine(ff, datetime.max.time())
+            else:
+                # Entrada inválida: caer al período por defecto.
+                filtro_periodo = 'este_mes'
+                fecha_inicio_dt = ahora.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+                fecha_fin_dt = ahora
         else:
             # Por defecto: este mes
             filtro_periodo = 'este_mes'
@@ -192,19 +206,26 @@ class DashboardService:
         from models import Contrato
         contratos_activos = Contrato.query.filter_by(activo=1).all()
         mantenimientos_por_vencer = []
+        limite = (ahora + timedelta(days=7)).date()
         for contrato in contratos_activos:
             proxima = contrato.calcular_proxima_visita()
-            if proxima:
+            if not proxima:
+                continue
+            # `calcular_proxima_visita()` devuelve date; también aceptamos str
+            # por compatibilidad con datos históricos.
+            if isinstance(proxima, str):
                 try:
-                    proxima_dt = datetime.strptime(proxima, '%Y-%m-%d')
-                    if proxima_dt <= ahora + timedelta(days=7):
-                        mantenimientos_por_vencer.append({
-                            'cliente': contrato.cliente.nombre,
-                            'proxima_visita': proxima,
-                            'frecuencia': contrato.frecuencia
-                        })
-                except:
-                    pass
+                    proxima = parsear_fecha_form(proxima, tipo='date')
+                except ValueError:
+                    continue
+            if isinstance(proxima, datetime):
+                proxima = proxima.date()
+            if isinstance(proxima, date) and proxima <= limite:
+                mantenimientos_por_vencer.append({
+                    'cliente': contrato.cliente.nombre if contrato.cliente else '',
+                    'proxima_visita': proxima.isoformat(),
+                    'frecuencia': contrato.frecuencia,
+                })
         alertas['mantenimientos_por_vencer'] = mantenimientos_por_vencer
         
         return alertas

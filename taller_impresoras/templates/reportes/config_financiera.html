@@ -12,6 +12,7 @@
     </div>
     
     <form method="POST" action="{{ url_for('reportes.configuracion_financiera') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <!-- Régimen Fiscal -->
         <div class="card mb-4 shadow-sm">
             <div class="card-header bg-primary text-white">

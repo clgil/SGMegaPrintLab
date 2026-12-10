@@ -10,8 +10,17 @@ from models import db, Orden, Cliente, Dispositivo, Tecnico, Pieza, OrdenPieza, 
 from models import parsear_fecha_form, fecha_input, datetime_input
 from datetime import date, datetime
 from routes.decorators import rol_requerido
+import json
+from sqlalchemy.exc import IntegrityError
 
 ordenes_bp = Blueprint('ordenes', __name__, template_folder='../templates')
+
+# Lista blanca de estados permitidos. Cualquier otro valor enviado por el
+# cliente se rechaza (antes se guardaba literalmente, p. ej. "HACKEADO").
+ESTADOS_VALIDOS = [
+    'Recibido', 'En diagnostico', 'Esperando piezas', 'En reparacion',
+    'Listo para entregar', 'Entregado', 'Cancelado',
+]
 
 
 def generar_numero_orden():
@@ -108,8 +117,17 @@ def nuevo():
         )
         
         db.session.add(orden)
-        db.session.commit()
-        
+        try:
+            db.session.commit()
+        except IntegrityError:
+            # Carrera entre dos peticiones que generaron el mismo numero.
+            # Reintentar una vez con un numero nuevo.
+            db.session.rollback()
+            orden.numero_orden = generar_numero_orden()
+            db.session.add(orden)
+            db.session.commit()
+            numero_orden = orden.numero_orden
+
         flash(f'Orden {numero_orden} creada correctamente', 'success')
         return redirect(url_for('ordenes.editar', id=orden.id))
     
@@ -150,155 +168,180 @@ def editar(id):
     if request.method == 'POST':
         # PASO 1: Capturar el estado actual ANTES de hacer cambios
         estado_anterior = orden.estado
-        
-        # PASO 2: Actualizar datos básicos
-        orden.cliente_id = request.form.get('cliente_id')
-        orden.dispositivo_id = request.form.get('dispositivo_id') if request.form.get('dispositivo_id') else None
+
+        # PASO 2: Validar datos basicos y relaciones
+        cliente_id = request.form.get('cliente_id', type=int)
+        if not cliente_id or db.session.get(Cliente, cliente_id) is None:
+            flash('Debe seleccionar un cliente valido', 'danger')
+            return redirect(url_for('ordenes.editar', id=orden.id))
+
+        nuevo_estado = request.form.get('estado')
+        if nuevo_estado not in ESTADOS_VALIDOS:
+            flash('Estado de orden no valido', 'danger')
+            return redirect(url_for('ordenes.editar', id=orden.id))
+
+        dispositivo_id = request.form.get('dispositivo_id', type=int)
+        if dispositivo_id:
+            dispositivo = db.session.get(Dispositivo, dispositivo_id)
+            if not dispositivo or dispositivo.cliente_id != cliente_id:
+                flash('El dispositivo seleccionado no pertenece al cliente', 'danger')
+                return redirect(url_for('ordenes.editar', id=orden.id))
+
+        tecnico_id = request.form.get('tecnico_id', type=int)
+        if tecnico_id and db.session.get(Tecnico, tecnico_id) is None:
+            tecnico_id = None
+
+        try:
+            fecha_prevista = parsear_fecha_form(request.form.get('fecha_prevista'), tipo='date')
+        except ValueError as e:
+            flash('Fecha prevista invalida: ' + str(e), 'danger')
+            return redirect(url_for('ordenes.editar', id=orden.id))
+
+        try:
+            mano_obra_costo = float(request.form.get('mano_obra_costo') or 0)
+        except (TypeError, ValueError):
+            mano_obra_costo = 0.0
+        if mano_obra_costo < 0:
+            mano_obra_costo = 0.0
+
+        # PASO 3: Parsear y validar las piezas enviadas como JSON
+        try:
+            piezas_data = json.loads(request.form.get('piezas_usadas') or '[]')
+            if not isinstance(piezas_data, list):
+                raise ValueError('se esperaba una lista')
+        except (ValueError, TypeError):
+            flash('Los datos de piezas enviados no son validos', 'danger')
+            return redirect(url_for('ordenes.editar', id=orden.id))
+
+        piezas_norm = []  # (pieza_id | None, cantidad, precio_unitario)
+        for item in piezas_data:
+            if not isinstance(item, dict):
+                flash('Formato de pieza invalido', 'danger')
+                return redirect(url_for('ordenes.editar', id=orden.id))
+            try:
+                pid_raw = item.get('id')
+                pid = None if pid_raw in (None, '') else int(pid_raw)
+                cantidad = float(item.get('cantidad', 1) or 0)
+                precio_form = float(item.get('precio', 0) or 0)
+            except (TypeError, ValueError):
+                flash('Cantidad o precio de pieza invalido', 'danger')
+                return redirect(url_for('ordenes.editar', id=orden.id))
+
+            if cantidad <= 0:
+                continue
+
+            if pid is not None and pid >= 0:
+                pieza = db.session.get(Pieza, pid)
+                if pieza is None:
+                    flash('La pieza con id ' + str(pid) + ' no existe', 'danger')
+                    return redirect(url_for('ordenes.editar', id=orden.id))
+                # El precio SIEMPRE se toma del catalogo en el servidor.
+                precio = float(pieza.precio_venta or 0)
+                piezas_norm.append((pid, cantidad, precio))
+            else:
+                # Pieza manual: no afecta inventario; se acepta el precio
+                # informado (solo administrador/tecnico llegan aqui).
+                piezas_norm.append((None, cantidad, max(precio_form, 0.0)))
+
+        # PASO 4: Actualizar datos basicos
+        orden.cliente_id = cliente_id
+        orden.dispositivo_id = dispositivo_id
         orden.problema_reportado = request.form.get('problema_reportado')
         orden.diagnostico = request.form.get('diagnostico')
-        orden.estado = request.form.get('estado')
-        orden.tecnico_id = request.form.get('tecnico_id') if request.form.get('tecnico_id') else None
-        # Parsear fecha del formulario a date nativo (rechazar formatos inválidos)
-        try:
-            orden.fecha_prevista = parsear_fecha_form(request.form.get('fecha_prevista'), tipo='date')
-        except ValueError as e:
-            db.session.rollback()
-            flash(f'Fecha prevista inválida: {e}', 'danger')
-            return redirect(url_for('ordenes.editar', id=orden.id))
+        orden.estado = nuevo_estado
+        orden.tecnico_id = tecnico_id
+        orden.fecha_prevista = fecha_prevista
         orden.mano_obra_desc = request.form.get('mano_obra_desc')
-        orden.mano_obra_costo = float(request.form.get('mano_obra_costo') or 0)
+        orden.mano_obra_costo = mano_obra_costo
         orden.notas_internas = request.form.get('notas_internas')
         orden.notas_cliente = request.form.get('notas_cliente')
-        
-        # Si se marca como entregada, registrar fecha de entrega (objeto date nativo)
+
         if orden.estado == 'Entregado' and not orden.fecha_entrega:
             orden.fecha_entrega = date.today()
-        
-        # Control de marcas de tiempo del ciclo de reparación (db.DateTime):
-        # al entrar en reparación se fija inicio; al terminar se fija fin.
         if orden.estado == 'En reparacion' and not orden.fecha_inicio_reparacion:
             orden.fecha_inicio_reparacion = datetime.now()
         if orden.estado in ('Listo para entregar', 'Entregado') and not orden.fecha_fin_reparacion:
             orden.fecha_fin_reparacion = datetime.now()
-        
-        # Garantía: calcular fecha_fin_garantia cuando se entrega con garantía
         if orden.estado == 'Entregado' and orden.garantia_meses and not orden.fecha_fin_garantia:
             orden.activar_garantia_desde_entrega()
-        
-        # PASO 3: Procesar piezas usadas (enviadas como JSON desde el frontend)
-        piezas_json = request.form.get('piezas_usadas', '[]')
-        import json
-        piezas_data = json.loads(piezas_json)
-        
-        # PASO 4: Determinar si la orden fue cancelada o eliminada
-        orden_cancelada = (orden.estado == 'Cancelado') and (estado_anterior != 'Cancelado')
-        
-        # PASO 5: Gestionar piezas anteriores - DEVOLVER TODAS al stock primero
+
+        # PASO 5: Devolver al stock las piezas anteriores (una sola vez).
         for op in list(orden.piezas_usadas):
             if op.pieza_id:
                 pieza = db.session.get(Pieza, op.pieza_id)
                 if pieza:
-                    # Devolver al stock la cantidad anterior
                     pieza.cantidad += op.cantidad
-                    # Registrar movimiento de devolución
-                    movimiento = MovimientoInventario(
+                    db.session.add(MovimientoInventario(
                         pieza_id=pieza.id,
                         tipo='entrada',
                         cantidad=op.cantidad,
-                        concepto=f'Devolución por edición/cancelación - Orden {orden.numero_orden}',
+                        concepto='Devolucion por edicion - Orden ' + str(orden.numero_orden),
                         orden_id=orden.id,
                         fecha=date.today()
-                    )
-                    db.session.add(movimiento)
-            db.session.delete(op)  # Eliminar registro de OrdenPieza
-        
-        db.session.flush()  # Confirmar eliminación de piezas anteriores antes de agregar nuevas
-        
-        # PASO 6: Agregar nuevas piezas y gestionar inventario
+                    ))
+            db.session.delete(op)
+        db.session.flush()
+
+        # PASO 6: Si la orden queda cancelada, NO se re-descuentan piezas.
         total_piezas = 0.0
-        errores_stock = []
-        
-        # Primero validar que hay suficiente stock para todas las piezas
-        for item in piezas_data:
-            pieza_id = item.get('id')
-            cantidad = float(item.get('cantidad', 1))
-            
-            # Ignorar validación de stock para piezas manuales (ID negativo o None)
-            if pieza_id is None or pieza_id < 0:
-                continue
-            
-            pieza = db.session.get(Pieza, pieza_id)
-            if pieza and cantidad > pieza.cantidad:
-                errores_stock.append(f'Pieza "{pieza.nombre}": cantidad solicitada ({cantidad}) > stock disponible ({pieza.cantidad})')
-        
-        # Si hay errores de stock, retornar error
-        if errores_stock:
-            db.session.rollback()
-            flash('Error: No hay suficiente stock para las siguientes piezas:\\n' + '\\n'.join(errores_stock), 'danger')
-            return redirect(url_for('ordenes.editar', id=orden.id))
-        
-        # Ahora procesar las piezas (ya validadas)
-        for item in piezas_data:
-            pieza_id = item.get('id')
-            cantidad = float(item.get('cantidad', 1))
-            precio_unitario = float(item.get('precio', 0))
-            
-            if cantidad > 0:
-                # Ignorar piezas manuales (ID negativo o None)
-                if pieza_id is None or pieza_id < 0:
-                    # Para piezas manuales, solo registrar en la orden sin afectar inventario
-                    orden_pieza = OrdenPieza(
-                        orden_id=orden.id,
-                        pieza_id=None,  # No hay referencia a pieza real
-                        cantidad=cantidad,
-                        precio_unitario=precio_unitario
-                    )
-                    db.session.add(orden_pieza)
-                    total_piezas += cantidad * precio_unitario
+        if nuevo_estado != 'Cancelado':
+            # Validar stock DESPUES de haber devuelto las piezas anteriores.
+            errores_stock = []
+            for pid, cantidad, _precio in piezas_norm:
+                if pid is None:
                     continue
-                
-                pieza = db.session.get(Pieza, pieza_id)
-                if pieza:
-                    # Descontar del stock INMEDIATAMENTE al agregar a la orden
+                pieza = db.session.get(Pieza, pid)
+                if pieza and cantidad > pieza.cantidad:
+                    errores_stock.append(
+                        'Pieza "' + pieza.nombre + '": solicitado ' + str(cantidad) +
+                        ' > stock ' + str(pieza.cantidad)
+                    )
+            if errores_stock:
+                db.session.rollback()
+                flash('No hay suficiente stock: ' + '. '.join(errores_stock), 'danger')
+                return redirect(url_for('ordenes.editar', id=orden.id))
+
+            for pid, cantidad, precio in piezas_norm:
+                if pid is not None:
+                    pieza = db.session.get(Pieza, pid)
                     pieza.cantidad -= cantidad
-                    
-                    # Registrar movimiento de salida
-                    movimiento = MovimientoInventario(
+                    db.session.add(MovimientoInventario(
                         pieza_id=pieza.id,
                         tipo='salida',
                         cantidad=cantidad,
-                        concepto=f'Usada en orden {orden.numero_orden}',
+                        concepto='Usada en orden ' + str(orden.numero_orden),
                         orden_id=orden.id,
                         fecha=date.today()
-                    )
-                    db.session.add(movimiento)
-                    
-                    # Agregar a la orden
-                    orden_pieza = OrdenPieza(
+                    ))
+                    db.session.add(OrdenPieza(
                         orden_id=orden.id,
                         pieza_id=pieza.id,
                         cantidad=cantidad,
-                        precio_unitario=precio_unitario
-                    )
-                    db.session.add(orden_pieza)
-                    total_piezas += cantidad * precio_unitario
-        
-        # PASO 7: Calcular total: piezas + mano de obra
-        mano_obra = float(orden.mano_obra_costo) if orden.mano_obra_costo else 0.0
-        orden.costo_total = total_piezas + mano_obra
-        
+                        precio_unitario=precio
+                    ))
+                else:
+                    db.session.add(OrdenPieza(
+                        orden_id=orden.id,
+                        pieza_id=None,
+                        cantidad=cantidad,
+                        precio_unitario=precio
+                    ))
+                total_piezas += cantidad * precio
+
+        # PASO 7: Total = piezas (solo si no esta cancelada) + mano de obra
+        orden.costo_total = total_piezas + (mano_obra_costo or 0.0)
+
         # PASO 8: Guardar cambios
         db.session.commit()
-        
-        flash(f'Orden {orden.numero_orden} actualizada correctamente', 'success')
+
+        flash('Orden ' + str(orden.numero_orden) + ' actualizada correctamente', 'success')
         return redirect(url_for('ordenes.ver', id=orden.id))
-    
+
     clientes = Cliente.query.filter_by(activo=1).order_by(Cliente.nombre).all()
     tecnicos = Tecnico.query.filter_by(activo=1).order_by(Tecnico.nombre).all()
     dispositivos = Dispositivo.query.filter_by(cliente_id=orden.cliente_id).all() if orden.cliente_id else []
     
     # Preparar piezas usadas en formato JSON para el frontend
-    import json
     piezas_usadas_json = json.dumps([{
         'id': op.pieza_id,
         'nombre': op.pieza_rel.nombre if op.pieza_rel else 'Pieza manual',
@@ -331,12 +374,21 @@ def eliminar(id):
         flash('Solo se pueden eliminar órdenes en estado "Recibido" o "Cancelado"', 'warning')
         return redirect(url_for('ordenes.index'))
     
-    # Devolver piezas al stock si hay
+    # Devolver piezas al stock si hay (y registrar el movimiento)
     for op in orden.piezas_usadas:
-        pieza = db.session.get(Pieza, op.pieza_id)
-        if pieza:
-            pieza.cantidad += op.cantidad
-    
+        if op.pieza_id:
+            pieza = db.session.get(Pieza, op.pieza_id)
+            if pieza:
+                pieza.cantidad += op.cantidad
+                db.session.add(MovimientoInventario(
+                    pieza_id=pieza.id,
+                    tipo='entrada',
+                    cantidad=op.cantidad,
+                    concepto='Devolucion por eliminacion - Orden ' + str(orden.numero_orden),
+                    orden_id=orden.id,
+                    fecha=date.today()
+                ))
+
     db.session.delete(orden)
     db.session.commit()
     

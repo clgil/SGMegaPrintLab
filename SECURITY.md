@@ -175,7 +175,7 @@ Desde la versión 1.2.0 el sistema registra automáticamente las acciones sobre 
 
 ### Almacenamiento de Contraseñas
 
-- ✅ Las contraseñas se almacenan con **bcrypt** (no en texto plano)
+- ✅ Las contraseñas se almacenan con hash seguro de **Werkzeug (scrypt)** (no en texto plano)
 - ✅ Cada contraseña tiene un **salt único**
 - ✅ Las contraseñas no se pueden recuperar (solo resetear)
 

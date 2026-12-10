@@ -14,6 +14,7 @@ function eliminarOrden(ordenId, numeroOrden) {
             const form = document.createElement('form');
             form.method = 'POST';
             form.action = `/ordenes/eliminar/${ordenId}`;
+            agregarCsrfAFormulario(form);
             document.body.appendChild(form);
             form.submit();
         }
@@ -41,6 +42,7 @@ function cambiarEstadoOrden(ordenId, estadoNuevo) {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    'X-CSRFToken': getCsrfToken(),
                 },
                 body: JSON.stringify({ estado: estadoNuevo })
             })

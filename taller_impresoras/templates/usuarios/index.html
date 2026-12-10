@@ -76,11 +76,13 @@
                             <td>
                                 <a href="{{ url_for('usuarios.editar', id=usuario.id) }}" class="btn btn-sm btn-outline-primary">✏️ Editar</a>
                                 <form action="{{ url_for('usuarios.cambiar_estado', id=usuario.id) }}" method="POST" class="d-inline">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <button type="submit" class="btn btn-sm {% if usuario.activo == 1 %}btn-outline-warning{% else %}btn-outline-success{% endif %}">
                                         {% if usuario.activo == 1 %}⏸️ Desactivar{% else %}▶️ Activar{% endif %}
                                     </button>
                                 </form>
                                 <form action="{{ url_for('usuarios.eliminar', id=usuario.id) }}" method="POST" class="d-inline delete-form">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <button type="submit" class="btn btn-sm btn-outline-danger">🗑️ Eliminar</button>
                                 </form>
                             </td>

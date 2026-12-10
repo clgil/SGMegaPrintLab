@@ -12,6 +12,7 @@
             </div>
             <div class="card-body">
                 <form method="POST" action="{{ url_for('auth.registro') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <!-- Datos de acceso -->
                     <h5 class="text-primary mb-3"><i class="bi bi-clipboard me-2"></i>Datos de Acceso</h5>
                     

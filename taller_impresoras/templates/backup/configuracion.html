@@ -17,6 +17,7 @@
                 </div>
                 <div class="card-body">
                     <form method="POST" action="{{ url_for('backup.configuracion') }}" enctype="multipart/form-data">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="mb-3">
                             <label for="nombre_taller" class="form-label">Nombre del Taller *</label>
                             <input type="text" class="form-control" name="nombre_taller" id="nombre_taller" 

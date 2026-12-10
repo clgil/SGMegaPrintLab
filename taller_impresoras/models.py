@@ -673,7 +673,10 @@ def _historial_update(mapper, target):
     try:
         ident = db.inspect(target).identity
         if ident is not None:
-            state_key = ','.join(str(v) for v in (ident if isinstance(ident, tuple) else (ident,)))
+            rid = ','.join(str(v) for v in (ident if isinstance(ident, tuple) else (ident,)))
+            # Clave compuesta por tabla + PK: dos modelos con id=1 en el mismo
+            # flush NO deben colisionar en el diccionario de instantáneas.
+            state_key = (mapper.local_table.name, rid)
     except Exception:
         state_key = None
     snapshot = _SNAPSHOTS_UPDATE.pop(state_key, None) if state_key else None
@@ -703,22 +706,55 @@ def _auditar_before_flush(session, flush_context, instances):
         mapper = db.inspect(type(obj))
         if mapper.class_.__name__ not in MODELOS_AUDITADOS:
             continue
+        state = db.inspect(obj)
+        ident = state.identity
+        if ident is None:
+            continue
+
+        # Si algún atributo cambió pero SQLAlchemy ya no conserva el valor
+        # anterior (objeto expirado / recargado), se recupera la fila
+        # pre-flush directamente de la base de datos.
+        necesita_bd = False
+        for prop in mapper.column_attrs:
+            if prop.key in CAMPOS_SENSIBLES:
+                continue
+            hist = state.attrs[prop.key].history
+            if hist.has_changes() and not hist.deleted:
+                necesita_bd = True
+                break
+
+        old_row = None
+        if necesita_bd:
+            try:
+                valores = ident if isinstance(ident, tuple) else (ident,)
+                condiciones = [col == v for col, v in zip(mapper.primary_key, valores)]
+                old_row = session.connection().execute(
+                    mapper.local_table.select().where(*condiciones)
+                ).mappings().first()
+            except Exception:
+                old_row = None
+
         old, new = {}, {}
         for prop in mapper.column_attrs:
             clave = prop.key
             if clave in CAMPOS_SENSIBLES:
                 continue
-            hist_state = db.inspect(obj).attrs[clave].history
-            if hist_state.has_changes():
-                antes = hist_state.deleted[0] if hist_state.deleted else None
-                despues = hist_state.added[0] if hist_state.added else None
-                old[clave] = _valor_serializable(antes)
-                new[clave] = _valor_serializable(despues)
+            hist = state.attrs[clave].history
+            if not hist.has_changes():
+                continue
+            if hist.deleted:
+                antes = hist.deleted[0]
+            elif old_row is not None:
+                antes = old_row.get(prop.columns[0].name)
+            else:
+                antes = None
+            despues = hist.added[0] if hist.added else None
+            old[clave] = _valor_serializable(antes)
+            new[clave] = _valor_serializable(despues)
+
         if old or new:
-            ident = db.inspect(obj).identity
-            if ident is not None:
-                rid = ','.join(str(v) for v in (ident if isinstance(ident, tuple) else (ident,)))
-                _SNAPSHOTS_UPDATE[rid] = (old, new)
+            rid = ','.join(str(v) for v in (ident if isinstance(ident, tuple) else (ident,)))
+            _SNAPSHOTS_UPDATE[(mapper.local_table.name, rid)] = (old, new)
 
 
 @event.listens_for(db.session, 'after_rollback')

@@ -1,3 +1,38 @@
+# Entorno y artefactos de Python
 __pycache__/
-*.pyc
-instance/*.db
+*.py[cod]
+*.pyo
+.pytest_cache/
+.coverage
+htmlcov/
+venv/
+.venv/
+env/
+
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+
+# Bases de datos y respaldos
+taller_impresoras/instance/
+**/instance/*.db
+**/instance/*.sqlite
+**/instance/*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+taller_impresoras/backup/
+taller_impresoras/logs/
+taller_impresoras/cookies.txt
+taller_impresoras/server.log
+
+# Subidas de usuarios (logos, etc.)
+taller_impresoras/static/uploads/*
+!taller_impresoras/static/uploads/.gitkeep
+
+# Sistema operativo / editor
+.DS_Store
+Thumbs.db
+*.swp
+*~

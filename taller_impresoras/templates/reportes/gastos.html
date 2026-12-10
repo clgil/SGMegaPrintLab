@@ -13,6 +13,7 @@
         </div>
         <div class="card-body">
             <form method="POST" action="{{ url_for('reportes.gastos') }}" class="row g-3">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="col-md-4">
                     <label class="form-label">Descripción:</label>
                     <input type="text" name="descripcion" class="form-control" required placeholder="Ej: Electricidad, Alquiler...">
@@ -56,6 +57,7 @@
                         <td class="text-danger">${{ "%.2f"|format(gasto.monto) }}</td>
                         <td>
                             <form method="POST" action="{{ url_for('reportes.eliminar_gasto', id=gasto.id) }}" style="display:inline;" onsubmit="return confirm('¿Está seguro de eliminar este gasto?');">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-sm btn-danger">Eliminar</button>
                             </form>
                         </td>

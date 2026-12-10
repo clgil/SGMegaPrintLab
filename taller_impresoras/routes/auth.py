@@ -2,6 +2,12 @@
 Rutas de autenticación para el Sistema de Gestión de Taller de Impresoras
 Adaptado a la realidad cubana - Junio 2026
 """
+import re
+import threading
+from collections import defaultdict
+from datetime import datetime, timedelta
+from urllib.parse import urlsplit
+
 from flask import Blueprint, render_template, redirect, url_for, flash, request
 from flask_login import login_user, logout_user, login_required, current_user
 from models import db, Usuario, Cliente
@@ -12,45 +18,98 @@ from routes.validators import PasswordValidator, UsernameValidator, EmailValidat
 auth_bp = Blueprint('auth', __name__, template_folder='../templates')
 
 
+# ---------------------------------------------------------------------------
+# Protección básica anti fuerza bruta (en memoria, por proceso).
+# No sustituye a Flask-Limiter/Nginx, pero frena ataques triviales y no añade
+# dependencias. Para varios workers cada proceso lleva su propio contador.
+# ---------------------------------------------------------------------------
+_MAX_INTENTOS = 5
+_VENTANA = timedelta(minutes=15)
+_intentos_fallidos = defaultdict(list)
+_lock_intentos = threading.Lock()
+
+
+def _clave_intento():
+    ip = request.headers.get('X-Forwarded-For', request.remote_addr) or 'desconocida'
+    ip = ip.split(',')[0].strip()
+    return f'{ip}|{(request.form.get("usuario") or "").strip().lower()}'
+
+
+def _esta_bloqueado(clave):
+    ahora = datetime.now()
+    with _lock_intentos:
+        recientes = [t for t in _intentos_fallidos[clave] if ahora - t < _VENTANA]
+        _intentos_fallidos[clave] = recientes
+        return len(recientes) >= _MAX_INTENTOS
+
+
+def _registrar_fallo(clave):
+    with _lock_intentos:
+        _intentos_fallidos[clave].append(datetime.now())
+
+
+def _limpiar_intentos(clave):
+    with _lock_intentos:
+        _intentos_fallidos.pop(clave, None)
+
+
+def _destino_local(target):
+    """True solo para rutas relativas internas ('/algo'), nunca URLs externas.
+
+    Bloquea open redirects: '//evil.com', 'https://evil.com',
+    '\\\\evil.com' y variantes.
+    """
+    if not target:
+        return False
+    partes = urlsplit(target)
+    if partes.scheme or partes.netloc:
+        return False
+    return target.startswith('/') and not target.startswith('//') and not target.startswith('/\\')
+
+
+
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
     """Formulario de inicio de sesión con mensajes de error detallados"""
     if request.method == 'POST':
-        usuario = request.form.get('usuario')
-        password = request.form.get('password')
-        
+        usuario = (request.form.get('usuario') or '').strip()
+        password = request.form.get('password') or ''
+        clave = _clave_intento()
+
+        if _esta_bloqueado(clave):
+            flash('Demasiados intentos fallidos. Espere unos minutos e intente de nuevo.', 'danger')
+            return render_template('login.html'), 429
+
         if not usuario or not password:
             flash('Usuario y contraseña son obligatorios', 'warning')
             return render_template('login.html')
-        
+
         user = Usuario.query.filter_by(usuario=usuario).first()
-        
-        # Mensajes de error diferenciados para mejor UX
-        if not user:
-            flash('El usuario no existe. Verifique e intente de nuevo.', 'warning')
+
+        # Mensaje genérico: NO revelar si el usuario existe, si está
+        # desactivado o si la contraseña es incorrecta (evita enumeración).
+        credenciales_ok = bool(user and user.activo == 1 and user.check_password(password))
+        if not credenciales_ok:
+            _registrar_fallo(clave)
+            flash('Usuario o contraseña incorrectos, o cuenta no disponible.', 'danger')
             return render_template('login.html')
-        
-        if user.activo == 0:
-            flash('El usuario está desactivado. Contacte al administrador.', 'danger')
-            return render_template('login.html')
-        
-        if not user.check_password(password):
-            flash('Contraseña incorrecta. Intente de nuevo.', 'warning')
-            return render_template('login.html')
-        
+
         # Login exitoso
+        _limpiar_intentos(clave)
         login_user(user)
         from flask import session
         session['user_rol'] = user.rol
-        
+
         # Advertencia para cambiar contraseña si es usuario por defecto
-        if user.usuario == 'admin':
-            flash('⚠️ Recuerde cambiar la contraseña del administrador por defecto', 'warning')
-        
+        if user.usuario == 'admin' and user.check_password('admin123'):
+            flash('⚠️ La contraseña del administrador es la antigua por defecto. Cámbiela ahora.', 'warning')
+
         next_page = request.args.get('next')
         flash('¡Bienvenido!', 'success')
-        return redirect(next_page if next_page else url_for('dashboard'))
-    
+        if not _destino_local(next_page):
+            next_page = url_for('dashboard')
+        return redirect(next_page)
+
     return render_template('login.html')
 
 
@@ -91,11 +150,12 @@ def registro():
             flash('El nombre completo es obligatorio (mínimo 3 caracteres)', 'warning')
             return redirect(url_for('auth.registro'))
         
-        # Validar email si se proporciona
-        if telefono:  # Aquí debería ser email, pero el form usa teléfono
-            valido_email, msg_email = EmailValidator.validar(telefono)
-            if not valido_email:
-                flash(msg_email, 'warning')
+        # Validar teléfono (el formulario de registro NO pide email).
+        # Se permiten dígitos, '+', espacios, guiones y paréntesis.
+        if telefono:
+            solo_digitos = re.sub(r'[^\d]', '', telefono)
+            if len(solo_digitos) < 6 or not re.fullmatch(r'[\d+\s().-]{6,30}', telefono.strip()):
+                flash('El teléfono no es válido. Use solo números, espacios, +, guiones o paréntesis.', 'warning')
                 return redirect(url_for('auth.registro'))
         
         # Verificar que el usuario no exista
@@ -139,10 +199,10 @@ def registro():
     return render_template('auth/registro.html', password_requirements=password_requirements)
 
 
-@auth_bp.route('/logout')
+@auth_bp.route('/logout', methods=['POST'])
 @login_required
 def logout():
-    """Cerrar sesión"""
+    """Cerrar sesión (POST + CSRF para evitar cierre de sesión por terceros)."""
     logout_user()
     flash('Sesión cerrada correctamente', 'info')
     return redirect(url_for('auth.login'))
