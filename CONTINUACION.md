@@ -47,7 +47,7 @@ Se implementó la **Fase 1 — Seguridad y viabilidad** del plan de análisis:
 
 **Resultado de los tests:** `41 passed`.
 
-> ⚠️ **Importante:** la Fase 1 ya está commiteada (`6145fec`). Los cambios de la Fase 2 están en el árbol de trabajo, pendientes de commit. Ver §9.
+> ✅ **Estado del repositorio:** Fase 1 commiteada en `6145fec` y Fase 2 en `4956bca` (rama `fase-1-seguridad`, **sin push**). Árbol limpio. Ver §9.
 
 
 ---
@@ -462,16 +462,21 @@ flask --app app purge-login-intentos --dias 2
 
 ## 9. Commit y publicación
 
-La Fase 1 está commiteada (`6145fec`). Los cambios de la Fase 2 están pendientes:
+Ambas fases están commiteadas **en local**, sin publicar:
+
+| Commit | Contenido |
+|---|---|
+| `6145fec` | Fase 1: CSRF, `SECRET_KEY`, plantillas, validación y respaldos |
+| `4956bca` | Fase 2: inventario, estados, rate limiting, auditoría, CSP y PWA |
+
+Para publicar cuando se decida:
 
 ```bash
 cd SGMegaPrintLab
-git add -A
-git commit -m "Fase 2: inventario transaccional, máquina de estados, rate limit persistente y endurecimiento web"
 git push -u origin fase-1-seguridad
 ```
 
-Antes de commitear, revisa `git diff` de `static/css/bootstrap.min.css` y `static/js/bootstrap.bundle.min.js` (ya venían modificados por el usuario y se incluyeron en el commit de Fase 1).
+> No se ha hecho `push` a propósito. Antes de publicar, revisa `git diff` de `static/css/bootstrap.min.css` y `static/js/bootstrap.bundle.min.js` (ya venían modificados por el usuario y se incluyeron en el commit de Fase 1).
 
 > Si el repositorio es público, **no** vuelvas a añadir `instance/taller.db`, `cookies.txt` ni `server.log`. El `.gitignore` ya los excluye, pero el historial antiguo todavía los contiene: hay que purgarlo y rotar credenciales.
 
