@@ -101,7 +101,7 @@ Se implementó la **Fase 1 — Seguridad y viabilidad** del plan de análisis:
 
 **Resultado de los tests:** `76 passed`. `ruff check .` sin errores.
 
-> ✅ **Estado del repositorio:** Fase 5 en `dcf485b` (rama `fase-1-seguridad`, **sin push**). Ver §9.
+> ✅ **Estado del repositorio:** Fase 5 en `dcf485b`/`2ad07a1` (rama `fase-1-seguridad`, **sin push**). Ver §9.
 
 
 ---
@@ -729,6 +729,7 @@ Las cinco fases están commiteadas **en local**, sin publicar:
 | `9450586` | Fase 3: limpieza, CI+ruff, logging, respaldos/CLI, índices, CSP con nonce y tests de permisos |
 | `9838be6` | Fase 4: `/healthz`, `diagnostico`, `alertas`, systemd/cron y tests |
 | `dcf485b` | Fase 5: accesibilidad, salto al contenido, foco, `aria-current`, errores y estados vacíos |
+| `2ad07a1` | Fase 5: nombres de navegación y paginación accesible |
 
 Para publicar cuando se decida:
 
