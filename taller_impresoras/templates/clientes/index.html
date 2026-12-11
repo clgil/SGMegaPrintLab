@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "macros.html" import empty_state %}
 
 {% block title %}Clientes - Taller de Impresoras{% endblock %}
 
@@ -67,7 +68,13 @@
                         </tr>
                         {% else %}
                         <tr>
-                            <td colspan="5" class="text-center text-muted">No hay clientes registrados</td>
+                            <td colspan="5">
+                                {{ empty_state(
+                                    'people',
+                                    'Sin clientes registrados',
+                                    'Registre su primer cliente para asociarle dispositivos y órdenes.',
+                                    url_for('clientes.nuevo'), 'Nuevo cliente') }}
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>

@@ -304,6 +304,17 @@ Este proyecto implementa defensas contra:
 
 ## 📝 Changelog de Seguridad
 
+### v1.6.0 - Fase 5: accesibilidad y UX (diciembre 2026)
+
+✅ Eliminado `javascript:history.back()` de la página de error (la CSP bloquea
+   URLs `javascript:`); ahora usa un listener declarativo
+✅ Página de error visible también para usuarios autenticados (antes en blanco)
+✅ Códigos y títulos de error correctos (400/404/500) para no confundir al usuario
+✅ Enlace «Saltar al contenido», foco visible y `aria-current` en la navegación
+✅ Mensajes `danger`/`warning` ya no se autocierran y no se pierden
+✅ Estado vacío y acciones claras en órdenes, clientes, dispositivos e inventario
+✅ Login con autocompletado correcto y opción de mostrar contraseña
+
 ### v1.5.0 - Fase 4: operación y monitoreo (diciembre 2026)
 
 ✅ `/healthz` público y mínimo (sin rutas, usuarios ni versión) para monitoreo

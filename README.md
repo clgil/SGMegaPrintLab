@@ -298,6 +298,18 @@ recientes. Los respaldos manuales no se rotan.
 Para programarlos automáticamente, usa las unidades de `deploy/` o el ejemplo
 de cron de [`deploy/README.md`](deploy/README.md).
 
+### Accesibilidad y experiencia
+
+- Enlace **«Saltar al contenido principal»** al navegar con teclado.
+- Foco visible en enlaces, botones y paginación; `aria-current` en la
+  navegación activa.
+- Página de error clara con el código correcto, tanto con sesión como sin ella.
+- Estados vacíos con explicación y acción directa en los listados.
+- Tema inicial según la preferencia del sistema; el botón permite cambiarlo.
+- Los avisos de error y advertencia permanecen hasta que se cierran; solo los
+  informativos se autocierran.
+- Login con autocompletado del navegador y opción «Mostrar contraseña».
+
 ---
 
 ## 📁 Estructura del Proyecto

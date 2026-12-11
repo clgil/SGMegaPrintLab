@@ -26,6 +26,9 @@
     {% block extra_css %}{% endblock %}
 </head>
 <body>
+    <!-- Accesibilidad: primer elemento enfocable para saltar la navegación -->
+    <a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+
     {% if current_user.is_authenticated %}
     <!-- Barra de navegación inferior estilo app (SOLO móvil < 768px) -->
     <nav class="mobile-bottom-nav d-flex d-md-none">
@@ -45,7 +48,8 @@
                 <i class="bi bi-people"></i>
                 <span>Clientes</span>
             </a>
-            <a href="#" class="mobile-nav-item mobile-nav-more" id="moreOptionsBtn" aria-label="Más opciones">
+            <a href="#" class="mobile-nav-item mobile-nav-more" id="moreOptionsBtn"
+               aria-label="Más opciones" aria-expanded="false">
                 <i class="bi bi-grid-3x3-gap"></i>
                 <span>Más</span>
             </a>
@@ -54,7 +58,8 @@
                 <i class="bi bi-printer"></i>
                 <span>Equipos</span>
             </a>
-            <a href="#" class="mobile-nav-item mobile-nav-more" id="moreOptionsBtn" aria-label="Más opciones">
+            <a href="#" class="mobile-nav-item mobile-nav-more" id="moreOptionsBtn"
+               aria-label="Más opciones" aria-expanded="false">
                 <i class="bi bi-grid-3x3-gap"></i>
                 <span>Más</span>
             </a>
@@ -63,7 +68,8 @@
                 <i class="bi bi-box-seam"></i>
                 <span>Inventario</span>
             </a>
-            <a href="#" class="mobile-nav-item mobile-nav-more" id="moreOptionsBtn" aria-label="Más opciones">
+            <a href="#" class="mobile-nav-item mobile-nav-more" id="moreOptionsBtn"
+               aria-label="Más opciones" aria-expanded="false">
                 <i class="bi bi-grid-3x3-gap"></i>
                 <span>Más</span>
             </a>
@@ -331,12 +337,14 @@
         <div class="navbar-left">
             <div class="search-global">
                 <span class="search-icon"><i class="bi bi-search"></i></span>
-                <input type="text" class="search-input" placeholder="Buscar... (Ctrl+K)" id="searchGlobal">
+                <input type="search" class="search-input" placeholder="Buscar... (Ctrl+K)"
+                       aria-label="Buscar en el sistema" id="searchGlobal">
                 <span class="search-shortcut">Ctrl K</span>
             </div>
         </div>
         <div class="navbar-right">
-            <button class="btn-icon" type="button" aria-label="Notificaciones" id="themeToggle">
+            <button class="btn-icon" type="button" aria-label="Activar tema oscuro"
+                    aria-pressed="false" title="Cambiar tema" id="themeToggle">
                 <i class="bi bi-moon-stars"></i>
                 <span class="notification-badge hidden" id="notificationBadge"></span>
             </button>
@@ -364,7 +372,7 @@
     {% endif %}
     
     <!-- Contenido principal -->
-    <main class="main-content">
+    <main class="main-content" id="contenido-principal" tabindex="-1">
         <div class="container-fluid">
         <!-- Breadcrumbs -->
         {% block breadcrumbs %}
@@ -385,7 +393,8 @@
                             {% if category == 'success' %}✓{% elif category == 'danger' %}✕{% elif category == 'warning' %}⚠{% else %}ℹ{% endif %}
                         </span>
                         <span class="alert-content">{{ message }}</span>
-                        <button type="button" class="alert-close" data-bs-dismiss="alert">×</button>
+                        <button type="button" class="alert-close" data-bs-dismiss="alert"
+                                aria-label="Cerrar mensaje">×</button>
                     </div>
                 {% endfor %}
             {% endif %}
@@ -396,7 +405,7 @@
     </main>
     {% else %}
     <!-- Sin autenticación -->
-    <div class="container mt-5">
+    <div class="container mt-5" id="contenido-principal" tabindex="-1">
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 {% for category, message in messages %}
@@ -405,7 +414,8 @@
                             {% if category == 'success' %}✓{% elif category == 'danger' %}✕{% elif category == 'warning' %}⚠{% else %}ℹ{% endif %}
                         </span>
                         <span class="alert-content">{{ message }}</span>
-                        <button type="button" class="alert-close" data-bs-dismiss="alert">×</button>
+                        <button type="button" class="alert-close" data-bs-dismiss="alert"
+                                aria-label="Cerrar mensaje">×</button>
                     </div>
                 {% endfor %}
             {% endif %}
@@ -432,16 +442,21 @@
             const moreOptionsMenu = document.getElementById('moreOptionsMenu');
             
             if (moreOptionsBtn && moreOptionsMenu) {
+                function actualizarMas(abierto) {
+                    moreOptionsMenu.classList.toggle('show', abierto);
+                    moreOptionsBtn.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+                }
+
                 moreOptionsBtn.addEventListener('click', function(e) {
                     e.preventDefault();
                     e.stopPropagation();
-                    moreOptionsMenu.classList.toggle('show');
+                    actualizarMas(!moreOptionsMenu.classList.contains('show'));
                 });
                 
                 // Cerrar al hacer clic fuera
                 document.addEventListener('click', function(e) {
                     if (!moreOptionsMenu.contains(e.target) && !moreOptionsBtn.contains(e.target)) {
-                        moreOptionsMenu.classList.remove('show');
+                        actualizarMas(false);
                     }
                 });
                 
@@ -449,8 +464,13 @@
                 const moreItems = moreOptionsMenu.querySelectorAll('.mobile-more-item');
                 moreItems.forEach(function(item) {
                     item.addEventListener('click', function() {
-                        moreOptionsMenu.classList.remove('show');
+                        actualizarMas(false);
                     });
+                });
+
+                // Cerrar con Escape (teclado)
+                document.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape') actualizarMas(false);
                 });
             }
             

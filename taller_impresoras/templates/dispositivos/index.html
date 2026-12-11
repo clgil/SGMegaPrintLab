@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "macros.html" import empty_state %}
 
 {% block title %}Dispositivos - Taller de Impresoras{% endblock %}
 
@@ -61,7 +62,13 @@
                         </tr>
                         {% else %}
                         <tr>
-                            <td colspan="6" class="text-center text-muted">No hay dispositivos registrados</td>
+                            <td colspan="6">
+                                {{ empty_state(
+                                    'printer',
+                                    'Sin dispositivos registrados',
+                                    'Agregue una impresora o equipo para asignarlo a un cliente.',
+                                    url_for('dispositivos.nuevo'), 'Nuevo dispositivo') }}
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>

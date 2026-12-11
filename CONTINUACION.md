@@ -1,4 +1,4 @@
-# Continuación del proyecto SGMegaPrintLab — Fases 1 a 4
+# Continuación del proyecto SGMegaPrintLab — Fases 1 a 5
 
 > **Fecha:** 10/12/2026
 > **Rama de trabajo:** `fase-1-seguridad`
@@ -81,6 +81,27 @@ Se implementó la **Fase 1 — Seguridad y viabilidad** del plan de análisis:
 **Resultado de los tests:** `72 passed`. `ruff check .` sin errores.
 
 > ✅ **Estado del repositorio:** Fase 1 en `6145fec`, Fase 2 en `4956bca`, Fase 3 en `9450586`/`c30e988`/`ffae4b9` y Fase 4 en `9838be6` (rama `fase-1-seguridad`, **sin push**). Ver §9.
+
+### 1.5. Fase 5 — Experiencia de usuario y accesibilidad
+
+| # | Tarea | Estado |
+|---|-------|--------|
+| 1 | Enlace «Saltar al contenido» y destino `#contenido-principal` | ✅ |
+| 2 | Foco visible consistente para enlaces, botones y paginación | ✅ |
+| 3 | `aria-current="page"` en la navegación activa (escritorio y móvil) | ✅ |
+| 4 | Página de error unificada con y sin sesión, sin `javascript:` | ✅ |
+| 5 | Botones de cerrar aviso con etiqueta accesible | ✅ |
+| 6 | Botón de tema con `aria-pressed` y conservación del badge | ✅ |
+| 7 | Tema inicial según `prefers-color-scheme` del sistema | ✅ |
+| 8 | Errores/advertencias ya no se autocierran a los 5 s | ✅ |
+| 9 | Estados vacíos con icono, explicación y acción en listados | ✅ |
+| 10 | Login con `autocomplete`, sin autocapitalización y «Mostrar contraseña» | ✅ |
+| 11 | `aria-expanded` y cierre con Escape en menús móviles | ✅ |
+| 12 | Tests de accesibilidad y estados vacíos | ✅ |
+
+**Resultado de los tests:** `76 passed`. `ruff check .` sin errores.
+
+> ✅ **Estado del repositorio:** Fase 5 en el commit más reciente (rama `fase-1-seguridad`, **sin push**). Ver §9.
 
 
 ---
@@ -358,6 +379,40 @@ python -m pytest
   - `deploy/README.md`: instalación con systemd y alternativa cron.
   - Rutas y usuario son placeholders (`/opt/SGMegaPrintLab`, `sgmega`).
 
+### 3.8. Fase 5 — experiencia de usuario y accesibilidad
+
+- **`templates/base.html`**
+  - Enlace `.skip-link` como primer elemento enfocable.
+  - `<main id="contenido-principal" tabindex="-1">` (también en la vista sin
+    sesión) para que el salto mueva el foco real.
+  - Botón de tema con `aria-pressed`, `aria-label` y `title` correctos; el
+    icono se cambia sin destruir el badge de notificaciones.
+  - Buscador con `aria-label`; botones de cerrar aviso con etiqueta.
+  - Menús móviles con `aria-expanded` y cierre con `Escape`.
+- **`templates/error.html`**
+  - Una sola tarjeta reutilizada en `content` y `content_no_auth`: antes un
+    usuario autenticado veía una página en blanco al recibir un 404/500.
+  - Código y título dinámicos (`400`, `404`, `500`).
+  - «Volver Atrás» usa `data-history-back` y un listener; se elimina
+    `javascript:history.back()` (bloqueado por la CSP).
+- **`static/js/app.js`**
+  - Tema inicial según `prefers-color-scheme`; la preferencia solo se guarda
+    cuando el usuario la cambia.
+  - `aria-current="page"` se aplica al enlace activo.
+  - Avisos `danger`/`warning` no se autocierran; el resto sí a los 5 s.
+  - Mostrar/ocultar contraseña y Escape para menús flotantes.
+- **`static/css/custom.css`**
+  - `.skip-link` visible al enfocar y anillo `:focus-visible` global.
+  - El destino del salto no muestra un outline innecesario.
+- **Estados vacíos**
+  - Macro `empty_state()` en `macros.html`.
+  - Órdenes, clientes, dispositivos e inventario muestran icono, explicación
+    y botón de acción (en inventario solo para administradores).
+- **`templates/login.html`**
+  - `autocomplete="username"` / `current-password`,
+    `autocapitalize="none"`, `spellcheck="false"` y casilla para mostrar la
+    contraseña.
+
 ---
 
 ## 4. Verificación realizada
@@ -403,6 +458,11 @@ Smoke test con base en memoria (`create_app('testing')`):
 | `flask alertas` sin pendientes | Exit 0 y “Sin alertas operativas” |
 | `flask alertas` con stock bajo/contrato | Exit 1 y detalle de cada alerta |
 | `flask alertas` con respaldo viejo | Exit 1 y aviso de respaldo |
+| Login y páginas internas | Enlace «Saltar al contenido» y foco visible |
+| 404 con y sin sesión | Tarjeta de error visible (antes vacía con sesión) |
+| Página de error | Sin `javascript:`; «Volver Atrás» usa listener |
+| Listados vacíos | Icono, explicación y botón de acción |
+| Navegación | `aria-current="page"` en el enlace activo |
 
 ---
 
@@ -546,6 +606,20 @@ Smoke test con base en memoria (`create_app('testing')`):
   manuales.
 - Verifica con `systemctl list-timers 'sgmegaprintlab-*'` y `journalctl`.
 
+### 5.20. Accesibilidad y experiencia
+
+- No se rediseñó la interfaz: se mantuvieron Bootstrap, la paleta y los
+  componentes existentes. Los cambios son de semántica, foco y mensajes.
+- El enlace de salto y los estados vacíos usan componentes ya presentes
+  (`.skip-link`, `.empty-state`, `empty_state()`), sin CSS nuevo duplicado.
+- El tema inicial sigue `prefers-color-scheme` y solo se persiste cuando el
+  usuario pulsa el botón; así no se «congela» la preferencia del sistema.
+- Los avisos críticos (`danger`/`warning`) permanecen hasta que se cierran;
+  los informativos se autocierran a los 5 s.
+- El foco visible usa el color primario; sobre fondos oscuros mantiene el
+  contraste porque el primario ya se usa para enlaces y botones.
+- `prefers-reduced-motion` sigue desactivando animaciones (sin cambios).
+
 ---
 
 ## 6. Qué queda pendiente
@@ -571,6 +645,18 @@ Todo lo previsto se implementó. Ver §1.4 y §3.7. Queda como decisión futura:
 - [ ] Instalar los timers de `deploy/` en el servidor real y probar una
       restauración sobre una copia de producción.
 
+### Fase 5 — completada ✅
+
+Todo lo previsto se implementó. Ver §1.5 y §3.8. Queda como decisión futura:
+
+- [ ] Auditoría formal de contraste (WCAG AA) con herramienta externa.
+- [ ] Revisar lectores de pantalla en móvil (TalkBack/VoiceOver) en un
+      dispositivo real.
+- [ ] Añadir `<caption>` a las tablas de reportes si se usan como documento
+      independiente.
+- [ ] Evaluar una vista compacta de las tablas en móvil (tarjetas) para
+      pantallas muy estrechas.
+
 ### Deuda inmediata heredada
 
 - [ ] **Purgar el historial de Git** (`git filter-repo`/BFG) porque `taller.db`, `cookies.txt` y `server.log` estuvieron versionados. Rotar `SECRET_KEY` y contraseñas.
@@ -582,13 +668,13 @@ Todo lo previsto se implementó. Ver §1.4 y §3.7. Queda como decisión futura:
 
 Prompt sugerido al abrir OpenCode en la carpeta del proyecto:
 
-> “Estoy continuando SGMegaPrintLab en la rama `fase-1-seguridad`. Lee `CONTINUACION.md` y `README.md`. Las Fases 1, 2, 3 y 4 ya están aplicadas y los 72 tests pasan. Quiero seguir con la deuda pendiente (purga del historial Git, estilos inline sin `'unsafe-inline'`, alertas externas). No rompas CSRF, la máquina de estados, la CSP con nonce, `/healthz` ni el flujo de migraciones.”
+> “Estoy continuando SGMegaPrintLab en la rama `fase-1-seguridad`. Lee `CONTINUACION.md` y `README.md`. Las Fases 1 a 5 ya están aplicadas y los 76 tests pasan. Quiero seguir con la deuda pendiente (purga del historial Git, estilos inline sin `'unsafe-inline'`, alertas externas) o con una nueva fase que yo indique. No rompas CSRF, la máquina de estados, la CSP con nonce, `/healthz`, la accesibilidad ni el flujo de migraciones.”
 
 Comandos rápidos:
 
 ```bash
 cd taller_impresoras
-python -m pytest                 # 72 passed
+python -m pytest                 # 76 passed
 ruff check .                     # lint (E9/F)
 flask --app app db current       # ver revisión Alembic (cabeza: 68a53bb1b75d)
 flask --app app db upgrade       # aplicar pendientes
@@ -628,13 +714,13 @@ flask --app app purge-login-intentos --dias 2
 | `taller_impresoras/services/dashboard_service.py` | Métricas y alertas. |
 | `taller_impresoras/static/sw.js` | Service Worker; no cachea HTML privado. |
 | `taller_impresoras/templates/base.html` | Layout, meta CSRF, logout POST. |
-| `taller_impresoras/tests/` | Suite pytest (72 tests). |
+| `taller_impresoras/tests/` | Suite pytest (76 tests). |
 
 ---
 
 ## 9. Commit y publicación
 
-Las cuatro fases están commiteadas **en local**, sin publicar:
+Las cinco fases están commiteadas **en local**, sin publicar:
 
 | Commit | Contenido |
 |---|---|
@@ -642,6 +728,7 @@ Las cuatro fases están commiteadas **en local**, sin publicar:
 | `4956bca` | Fase 2: inventario, estados, rate limiting, auditoría, CSP y PWA |
 | `9450586` | Fase 3: limpieza, CI+ruff, logging, respaldos/CLI, índices, CSP con nonce y tests de permisos |
 | `9838be6` | Fase 4: `/healthz`, `diagnostico`, `alertas`, systemd/cron y tests |
+| (Fase 5) | Accesibilidad: salto al contenido, foco, `aria-current`, errores y estados vacíos |
 
 Para publicar cuando se decida:
 
@@ -658,4 +745,4 @@ git push -u origin fase-1-seguridad
 
 ## 10. Resumen en una frase
 
-Las Fases 1 a 4 dejan el sistema **sin CSRF ausente, sin clave secreta pública, sin `admin123`, con inventario transaccional y trazable, máquina de estados, rate limiting persistente, auditoría fiable, CSP con nonce, subidas validadas, respaldos verificados con rotación y CLI, logging operativo, índices, CI con lint, `/healthz`, diagnóstico y alertas operativas**, respaldado por 72 tests. Pendiente principal: purgar el historial Git, instalar los timers en el servidor y, si se desea, conectar alertas externas.
+Las Fases 1 a 5 dejan el sistema **sin CSRF ausente, sin clave secreta pública, sin `admin123`, con inventario transaccional y trazable, máquina de estados, rate limiting persistente, auditoría fiable, CSP con nonce, subidas validadas, respaldos verificados con rotación y CLI, logging operativo, índices, CI con lint, `/healthz`, diagnóstico y alertas operativas, y una interfaz accesible con salto al contenido, foco visible, errores claros y estados vacíos útiles**, respaldado por 76 tests. Pendiente principal: purgar el historial Git, instalar los timers en el servidor y, si se desea, conectar alertas externas.

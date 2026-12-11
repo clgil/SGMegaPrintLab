@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "macros.html" import empty_state %}
 
 {% block title %}Órdenes - Taller de Impresoras{% endblock %}
 
@@ -89,7 +90,13 @@
                         </tr>
                         {% else %}
                         <tr>
-                            <td colspan="7" class="text-center text-muted">No hay órdenes registradas</td>
+                            <td colspan="7">
+                                {{ empty_state(
+                                    'clipboard-x',
+                                    'Sin órdenes registradas',
+                                    'No hay órdenes que coincidan con los filtros. Cree la primera para comenzar.',
+                                    url_for('ordenes.nuevo'), 'Nueva orden') }}
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>

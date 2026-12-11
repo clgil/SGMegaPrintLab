@@ -351,21 +351,27 @@ def register_main_routes(app):
     # Ruta de error 404
     @app.errorhandler(404)
     def not_found(error):
-        return render_template('error.html', error='Recurso no encontrado'), 404
-    
+        return render_template(
+            'error.html', codigo=404, titulo='Página no encontrada',
+            error='La página que busca no existe o fue movida.'), 404
+
     # Ruta de error 500
     @app.errorhandler(500)
     def internal_error(error):
         db.session.rollback()
         # Flask ya registra la traza con app.logger.error(..., exc_info=...)
         # y el logging configurado la envía a consola/archivo una sola vez.
-        return render_template('error.html', error='Error interno del servidor'), 500
+        return render_template(
+            'error.html', codigo=500, titulo='Error interno del servidor',
+            error='Ocurrió un problema inesperado. Intente de nuevo en unos '
+                  'segundos.'), 500
 
     # Token CSRF ausente/expirado: mensaje claro en lugar de un 400 críptico.
     @app.errorhandler(CSRFError)
     def csrf_error(error):
         return render_template(
             'error.html',
+            codigo=400, titulo='Solicitud no válida',
             error='El formulario expiró o el token de seguridad no es válido. '
                   'Recargue la página e intente de nuevo.'
         ), 400

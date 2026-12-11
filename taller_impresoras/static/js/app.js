@@ -18,27 +18,49 @@ document.addEventListener('DOMContentLoaded', function() {
     // ========================================
     const themeToggle = document.getElementById('themeToggle');
     
-    // Cargar tema preferido
-    const savedTheme = localStorage.getItem('theme') || 'light';
-    applyTheme(savedTheme);
-    
-    function applyTheme(theme) {
-        if (theme === 'dark') {
-            document.body.classList.add('dark-mode');
-            if (themeToggle) themeToggle.innerHTML = '☀️';
-        } else {
-            document.body.classList.remove('dark-mode');
-            if (themeToggle) themeToggle.innerHTML = '🌙';
+    // Cargar tema: preferencia guardada o la del sistema operativo.
+    const prefiereOscuro = window.matchMedia &&
+        window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const savedTheme = localStorage.getItem('theme') ||
+        (prefiereOscuro ? 'dark' : 'light');
+    applyTheme(savedTheme, false);
+
+    function applyTheme(theme, persistir) {
+        const oscuro = theme === 'dark';
+        document.body.classList.toggle('dark-mode', oscuro);
+
+        if (themeToggle) {
+            // Cambiar solo el icono: no borrar el badge de notificaciones.
+            const icono = themeToggle.querySelector('i');
+            if (icono) icono.className = oscuro ? 'bi bi-sun' : 'bi bi-moon-stars';
+            themeToggle.setAttribute('aria-pressed', oscuro ? 'true' : 'false');
+            themeToggle.setAttribute(
+                'aria-label',
+                oscuro ? 'Activar tema claro' : 'Activar tema oscuro');
+            themeToggle.setAttribute(
+                'title', oscuro ? 'Activar tema claro' : 'Activar tema oscuro');
         }
-        localStorage.setItem('theme', theme);
+
+        if (persistir !== false) localStorage.setItem('theme', theme);
     }
-    
+
     if (themeToggle) {
         themeToggle.addEventListener('click', function() {
             const newTheme = document.body.classList.contains('dark-mode') ? 'light' : 'dark';
-            applyTheme(newTheme);
+            applyTheme(newTheme, true);
         });
     }
+
+    // ========================================
+    // ACCESIBILIDAD DE NAVEGACIÓN
+    // ========================================
+    // Marca el enlace activo para lectores de pantalla sin duplicar
+    // condiciones en cada enlace de la plantilla.
+    document.querySelectorAll(
+        '.nav-link.active, .mobile-nav-item.active, .mobile-more-item.active'
+    ).forEach(function(el) {
+        el.setAttribute('aria-current', 'page');
+    });
     
     // ========================================
     // COMMAND PALETTE (Ctrl + K / Cmd + K)
@@ -50,15 +72,30 @@ document.addEventListener('DOMContentLoaded', function() {
     // FUNCIONALIDAD EXISTENTE (alertas, etc.)
     // ========================================
     
-    // Auto-cerrar alertas después de 5 segundos
+    // Auto-cerrar solo avisos informativos. Errores y advertencias se
+    // quedan hasta que el usuario los lea y los cierre.
     const alerts = document.querySelectorAll('.alert');
     alerts.forEach(function(alert) {
+        if (alert.classList.contains('alert-danger') ||
+            alert.classList.contains('alert-warning')) {
+            return;
+        }
         setTimeout(function() {
-            const bsAlert = new bootstrap.Alert(alert);
+            if (!alert.isConnected) return;
+            const bsAlert = bootstrap.Alert.getOrCreateInstance(alert);
             bsAlert.close();
         }, 5000);
     });
     
+    // Mostrar/ocultar contraseña de forma accesible (checkbox declarativo).
+    document.querySelectorAll('[data-toggle-password]').forEach(function(control) {
+        control.addEventListener('change', function() {
+            const input = document.getElementById(control.getAttribute('data-toggle-password'));
+            if (!input) return;
+            input.type = control.checked ? 'text' : 'password';
+        });
+    });
+
     // Confirmación para eliminaciones
     const deleteForms = document.querySelectorAll('.delete-form');
     deleteForms.forEach(function(form) {
@@ -648,4 +685,34 @@ document.addEventListener('click', function (evento) {
     if (!boton) return;
     evento.preventDefault();
     window.print();
+});
+
+// Botón "Volver atrás" de la página de error sin `javascript:` (CSP).
+document.addEventListener('click', function (evento) {
+    const objetivo = evento.target;
+    if (!objetivo || !objetivo.closest) return;
+    const boton = objetivo.closest('[data-history-back]');
+    if (!boton) return;
+    evento.preventDefault();
+    if (window.history.length > 1) {
+        window.history.back();
+    } else {
+        window.location.assign('/');
+    }
+});
+
+// Escape cierra los menús flotantes móviles (FAB y "Más opciones").
+document.addEventListener('keydown', function (evento) {
+    if (evento.key !== 'Escape') return;
+    document.querySelectorAll('.mobile-fab-menu.show, .mobile-more-menu.show')
+        .forEach(function(menu) {
+            menu.classList.remove('show');
+        });
+    const fab = document.getElementById('mobileFab');
+    if (fab) {
+        fab.classList.remove('active');
+        fab.setAttribute('aria-expanded', 'false');
+    }
+    const mas = document.getElementById('moreOptionsBtn');
+    if (mas) mas.setAttribute('aria-expanded', 'false');
 });

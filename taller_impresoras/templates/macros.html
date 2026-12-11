@@ -102,3 +102,19 @@
     </div>
   </div>
 {%- endmacro -%}
+
+{#- ------------------------------------------------------------
+   MACRO 4: empty_state(icono, titulo, texto, url_accion, etiqueta)
+   Estado vacío accesible con icono, explicación y acción opcional.
+   Se puede usar dentro de una celda de tabla o como bloque.
+   ------------------------------------------------------------ #}
+{%- macro empty_state(icono, titulo, texto, url_accion=None, etiqueta_accion=None) -%}
+  <div class="empty-state">
+    <div class="empty-state__icon"><i class="bi bi-{{ icono }}"></i></div>
+    <div class="empty-state__title">{{ titulo }}</div>
+    <div class="empty-state__description">{{ texto }}</div>
+    {%- if url_accion and etiqueta_accion %}
+    <a href="{{ url_accion }}" class="btn btn-primary btn-sm">{{ etiqueta_accion }}</a>
+    {%- endif %}
+  </div>
+{%- endmacro -%}
