@@ -304,6 +304,15 @@ Este proyecto implementa defensas contra:
 
 ## 📝 Changelog de Seguridad
 
+### v1.5.0 - Fase 4: operación y monitoreo (diciembre 2026)
+
+✅ `/healthz` público y mínimo (sin rutas, usuarios ni versión) para monitoreo
+✅ `flask diagnostico` con código de salida para base/disco/respaldo
+✅ `flask alertas` para stock bajo, contratos por vencer y respaldo vencido
+✅ `/healthz` excluido del log de peticiones para evitar ruido
+✅ Unidades systemd/cron para respaldos y alertas automáticos
+✅ Tests de salud, diagnóstico y alertas
+
 ### v1.4.0 - Fase 3: robustez (diciembre 2026)
 
 ✅ CSP con nonce por petición; `script-src` ya no usa `'unsafe-inline'`

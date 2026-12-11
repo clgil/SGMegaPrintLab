@@ -1,4 +1,4 @@
-# Continuación del proyecto SGMegaPrintLab — Fases 1 a 3
+# Continuación del proyecto SGMegaPrintLab — Fases 1 a 4
 
 > **Fecha:** 10/12/2026
 > **Rama de trabajo:** `fase-1-seguridad`
@@ -65,7 +65,22 @@ Se implementó la **Fase 1 — Seguridad y viabilidad** del plan de análisis:
 
 **Resultado de los tests:** `63 passed`. `ruff check .` sin errores.
 
-> ✅ **Estado del repositorio:** Fase 1 en `6145fec`, Fase 2 en `4956bca` y Fase 3 en `9450586` (rama `fase-1-seguridad`, **sin push**). Ver §9.
+### 1.4. Fase 4 — Operación y monitoreo
+
+| # | Tarea | Estado |
+|---|-------|--------|
+| 1 | **`/healthz`** público para monitoreo (200/503, sin datos sensibles) | ✅ |
+| 2 | **`flask diagnostico`** (base, disco, respaldo; salida humana/JSON; exit 1 si falla) | ✅ |
+| 3 | **`flask alertas`** (stock bajo, contratos por vencer, respaldo viejo; exit 1 si hay alertas) | ✅ |
+| 4 | Servicio `services/health_service.py` reutilizable por web y CLI | ✅ |
+| 5 | Excluir `/healthz` del log de peticiones para no inundar `logs/app.log` | ✅ |
+| 6 | Unidades `systemd` (service + timer) para respaldo y alertas + alternativa cron | ✅ |
+| 7 | Documentación operativa en `deploy/README.md` y README principal | ✅ |
+| 8 | Tests de salud, diagnóstico y alertas | ✅ |
+
+**Resultado de los tests:** `72 passed`. `ruff check .` sin errores.
+
+> ✅ **Estado del repositorio:** Fase 1 en `6145fec`, Fase 2 en `4956bca`, Fase 3 en `9450586`/`c30e988`/`ffae4b9` y Fase 4 en el commit más reciente (rama `fase-1-seguridad`, **sin push**). Ver §9.
 
 
 ---
@@ -320,6 +335,29 @@ python -m pytest
   - `.github/workflows/python-app.yml` instala `requirements-dev.txt`, ejecuta `ruff check .` y `pytest` en Python 3.10/3.11 para cualquier rama y PR.
   - `ruff.toml` limita las reglas a `E9` y `F` (errores reales, sin imponer estilo).
 
+### 3.7. Fase 4 — operación y monitoreo
+
+- **`services/health_service.py`** (nuevo)
+  - `estado_salud()`: base de datos (`SELECT 1`), espacio libre del sistema de
+    archivos y antigüedad del último respaldo.
+  - La base y el disco son críticos; el respaldo es una advertencia.
+  - `alertas_operativas()`: stock bajo, contratos con visita en los próximos
+    30 días y respaldo vencido.
+  - `hay_alertas()`: helper para el código de salida de la CLI.
+- **`GET /healthz`**
+  - Público (sin login) para monitores locales; no expone rutas ni usuarios.
+  - `200` si base/disco están bien; `503` si hay fallo crítico.
+  - Excluido del log de peticiones para evitar ruido.
+- **CLI**
+  - `flask diagnostico [--json]`: imprime checks; exit 1 si hay fallo crítico.
+  - `flask alertas [--dias-contrato N] [--json]`: imprime alertas; exit 1 si
+    hay alguna (útil en cron).
+- **`deploy/`** (nuevo)
+  - `sgmegaprintlab-backup.service` + `.timer`: respaldo diario verificado.
+  - `sgmegaprintlab-alertas.service` + `.timer`: alertas diarias.
+  - `deploy/README.md`: instalación con systemd y alternativa cron.
+  - Rutas y usuario son placeholders (`/opt/SGMegaPrintLab`, `sgmega`).
+
 ---
 
 ## 4. Verificación realizada
@@ -359,6 +397,12 @@ Smoke test con base en memoria (`create_app('testing')`):
 | Permisos por rol | Anónimo → login; cliente/proveedor → dashboard; técnico → inventario sí, usuarios no; admin → todo |
 | Restauración con archivo no SQLite | Rechazada, sin tocar la base activa |
 | Agregados del dashboard | `valor_inventario`, `inversion_piezas` y `ganancia_neta` correctos en SQL |
+| `GET /healthz` | 200 `status=ok`; público y sin datos sensibles |
+| `/healthz` sin `backup/` | Sigue OK (el disco se mide en la raíz de la app) |
+| `flask diagnostico` | Exit 0 y “Estado: OK” con base/disco correctos |
+| `flask alertas` sin pendientes | Exit 0 y “Sin alertas operativas” |
+| `flask alertas` con stock bajo/contrato | Exit 1 y detalle de cada alerta |
+| `flask alertas` con respaldo viejo | Exit 1 y aviso de respaldo |
 
 ---
 
@@ -484,6 +528,24 @@ Smoke test con base en memoria (`create_app('testing')`):
 - El dashboard usa `SUM`/`JOIN` en SQL; evita cargar órdenes y piezas en
   memoria. Si añades métricas, agrega en SQL y añade el índice necesario.
 
+### 5.18. Salud y alertas
+
+- `/healthz` es intencionalmente público y mínimo: sirve para un monitor
+  local o un proxy. No muestra rutas, usuarios ni la versión de la app.
+- Un respaldo ausente o viejo **no** devuelve 503; se considera advertencia
+  para no tumbar el servicio. La CLI `alertas` sí sale con código 1.
+- Los umbrales están en `services/health_service.py`:
+  `UMBRAL_DISCO_MB`, `DIAS_RESPALDO_ACEPTABLE` y `DIAS_AVISO_CONTRATO`.
+- `flask alertas` es ideal para cron: cualquier alerta produce exit 1.
+
+### 5.19. Programación de tareas
+
+- Usa los timers de `deploy/` o el ejemplo de cron de `deploy/README.md`.
+- Ajusta rutas y usuario antes de copiarlos a `/etc/systemd/system/`.
+- El respaldo diario usa `backup-auto --retener 30` y no toca los respaldos
+  manuales.
+- Verifica con `systemctl list-timers 'sgmegaprintlab-*'` y `journalctl`.
+
 ---
 
 ## 6. Qué queda pendiente
@@ -494,16 +556,20 @@ Todo lo previsto se implementó. Ver §1.2 y §3.5.
 
 ### Fase 3 — completada ✅
 
-Todo lo previsto se implementó. Ver §1.3 y §3.6. Queda como decisión futura:
+Todo lo previsto se implementó. Ver §1.3 y §3.6.
 
-- [ ] Evaluar PostgreSQL para concurrencia real entre workers (no se migró en
-      esta fase; SQLite sigue siendo válido para un taller pequeño).
+### Fase 4 — completada ✅
+
+Todo lo previsto se implementó. Ver §1.4 y §3.7. Queda como decisión futura:
+
+- [ ] Evaluar PostgreSQL para concurrencia real entre workers (no se migró;
+      SQLite sigue siendo válido para un taller pequeño).
 - [ ] Mover también los estilos inline a archivos y quitar `'unsafe-inline'`
       de `style-src` (los scripts ya usan nonce).
-- [ ] Alertas externas (correo/Telegram) para stock bajo y contratos vencidos;
-      hoy se muestran en el dashboard.
-- [ ] Programar `flask backup-auto` en el sistema operativo (cron/systemd) y
-      probar una restauración real en una copia de producción.
+- [ ] Alertas externas (correo/Telegram): hoy `flask alertas` deja el aviso en
+      la salida/journal y el dashboard; conectar un canal externo si se desea.
+- [ ] Instalar los timers de `deploy/` en el servidor real y probar una
+      restauración sobre una copia de producción.
 
 ### Deuda inmediata heredada
 
@@ -516,20 +582,22 @@ Todo lo previsto se implementó. Ver §1.3 y §3.6. Queda como decisión futura:
 
 Prompt sugerido al abrir OpenCode en la carpeta del proyecto:
 
-> “Estoy continuando SGMegaPrintLab en la rama `fase-1-seguridad`. Lee `CONTINUACION.md` y `README.md`. Las Fases 1, 2 y 3 ya están aplicadas y los 63 tests pasan. Quiero seguir con la deuda pendiente (purga del historial Git, estilos inline sin `'unsafe-inline'`, alertas externas). No rompas CSRF, la máquina de estados, la CSP con nonce ni el flujo de migraciones.”
+> “Estoy continuando SGMegaPrintLab en la rama `fase-1-seguridad`. Lee `CONTINUACION.md` y `README.md`. Las Fases 1, 2, 3 y 4 ya están aplicadas y los 72 tests pasan. Quiero seguir con la deuda pendiente (purga del historial Git, estilos inline sin `'unsafe-inline'`, alertas externas). No rompas CSRF, la máquina de estados, la CSP con nonce, `/healthz` ni el flujo de migraciones.”
 
 Comandos rápidos:
 
 ```bash
 cd taller_impresoras
-python -m pytest                 # 63 passed
+python -m pytest                 # 72 passed
 ruff check .                     # lint (E9/F)
 flask --app app db current       # ver revisión Alembic (cabeza: 68a53bb1b75d)
 flask --app app db upgrade       # aplicar pendientes
 flask --app app db check         # comprobar que no faltan migraciones
+flask --app app diagnostico      # salud: base, disco y respaldo
+flask --app app alertas          # stock bajo / contratos / respaldo
+flask --app app backup-auto --retener 30
 flask --app app fix-dates --dry-run
 flask --app app purge-login-intentos --dias 2
-flask --app app backup-auto --retener 30
 ```
 
 ---
@@ -545,11 +613,13 @@ flask --app app backup-auto --retener 30
 | `taller_impresoras/services/orden_estado_service.py` | Máquina de estados de órdenes. |
 | `taller_impresoras/services/rate_limit_service.py` | Límite de login persistente. |
 | `taller_impresoras/services/backup_service.py` | Copia/verificación/rotación de respaldos SQLite. |
+| `taller_impresoras/services/health_service.py` | Salud (`/healthz`, `diagnostico`) y alertas (`alertas`). |
 | `taller_impresoras/utils/logging_config.py` | Logging a consola/archivo y traza por petición. |
 | `taller_impresoras/utils/uploads.py` | Validación de imágenes por contenido. |
 | `taller_impresoras/models.py` | Modelos + hooks de auditoría + `IntentoLogin` + índices. |
 | `taller_impresoras/ruff.toml` | Reglas de lint (E9/F). |
 | `.github/workflows/python-app.yml` | CI: lint + tests en todas las ramas/PRs. |
+| `deploy/` | Unidades systemd y cron para respaldos/alertas. |
 | `taller_impresoras/routes/auth.py` | Login, registro, logout, cambio de contraseña. |
 | `taller_impresoras/routes/ordenes.py` | Núcleo de órdenes, stock y validación. |
 | `taller_impresoras/routes/inventario.py` | Inventario; usa el servicio transaccional. |
@@ -558,19 +628,20 @@ flask --app app backup-auto --retener 30
 | `taller_impresoras/services/dashboard_service.py` | Métricas y alertas. |
 | `taller_impresoras/static/sw.js` | Service Worker; no cachea HTML privado. |
 | `taller_impresoras/templates/base.html` | Layout, meta CSRF, logout POST. |
-| `taller_impresoras/tests/` | Suite pytest (63 tests). |
+| `taller_impresoras/tests/` | Suite pytest (72 tests). |
 
 ---
 
 ## 9. Commit y publicación
 
-Las tres fases están commiteadas **en local**, sin publicar:
+Las cuatro fases están commiteadas **en local**, sin publicar:
 
 | Commit | Contenido |
 |---|---|
 | `6145fec` | Fase 1: CSRF, `SECRET_KEY`, plantillas, validación y respaldos |
 | `4956bca` | Fase 2: inventario, estados, rate limiting, auditoría, CSP y PWA |
 | `9450586` | Fase 3: limpieza, CI+ruff, logging, respaldos/CLI, índices, CSP con nonce y tests de permisos |
+| (Fase 4) | Operación: `/healthz`, `diagnostico`, `alertas`, systemd/cron y tests |
 
 Para publicar cuando se decida:
 
@@ -587,4 +658,4 @@ git push -u origin fase-1-seguridad
 
 ## 10. Resumen en una frase
 
-Las Fases 1, 2 y 3 dejan el sistema **sin CSRF ausente, sin clave secreta pública, sin `admin123`, con inventario transaccional y trazable, máquina de estados, rate limiting persistente, auditoría fiable, CSP con nonce, subidas validadas, respaldos verificados con rotación y CLI, logging operativo, índices y CI con lint**, respaldado por 63 tests. Pendiente principal: purgar el historial Git y programar los respaldos en el sistema operativo.
+Las Fases 1 a 4 dejan el sistema **sin CSRF ausente, sin clave secreta pública, sin `admin123`, con inventario transaccional y trazable, máquina de estados, rate limiting persistente, auditoría fiable, CSP con nonce, subidas validadas, respaldos verificados con rotación y CLI, logging operativo, índices, CI con lint, `/healthz`, diagnóstico y alertas operativas**, respaldado por 72 tests. Pendiente principal: purgar el historial Git, instalar los timers en el servidor y, si se desea, conectar alertas externas.

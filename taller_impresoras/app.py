@@ -7,7 +7,7 @@ Punto de entrada de la aplicación Flask
 import os
 import secrets
 import click
-from flask import (Flask, g, render_template, request)
+from flask import (Flask, g, jsonify, render_template, request)
 from flask_login import login_required, current_user
 from datetime import date, datetime
 
@@ -331,6 +331,23 @@ def register_main_routes(app):
         response.headers['Cache-Control'] = 'no-cache'
         return response
 
+    @app.route('/healthz')
+    def healthz():
+        """Chequeo de salud para monitoreo local (sin autenticación).
+
+        Solo devuelve estado y números agregados: no expone rutas, usuarios
+        ni detalles internos. Responde 503 si la base o el disco fallan.
+        """
+        from services.health_service import estado_salud
+        estado = estado_salud()
+        codigo = 200 if estado['ok'] else 503
+        return jsonify({
+            'status': 'ok' if estado['ok'] else 'error',
+            'checks': estado['checks'],
+            'disco_libre_mb': estado['disco_libre_mb'],
+            'respaldo_dias': estado['respaldo_dias'],
+        }), codigo
+
     # Ruta de error 404
     @app.errorhandler(404)
     def not_found(error):
@@ -340,6 +357,8 @@ def register_main_routes(app):
     @app.errorhandler(500)
     def internal_error(error):
         db.session.rollback()
+        # Flask ya registra la traza con app.logger.error(..., exc_info=...)
+        # y el logging configurado la envía a consola/archivo una sola vez.
         return render_template('error.html', error='Error interno del servidor'), 500
 
     # Token CSRF ausente/expirado: mensaje claro en lugar de un 400 críptico.
@@ -503,6 +522,79 @@ def register_cli_commands(app):
         click.echo(
             f'✓ Retención {retener}: {len(eliminados)} respaldo(s) '
             'automático(s) antiguo(s) eliminado(s).')
+
+    @app.cli.command('diagnostico')
+    @click.option('--json', 'como_json', is_flag=True,
+                  help='Salida en JSON para monitoreo')
+    def diagnostico_command(como_json):
+        """Comprueba base de datos, disco y último respaldo.
+
+        Código de salida 0 si todo está bien; 1 si hay un fallo crítico
+        (base de datos o disco). Las advertencias (respaldo viejo) no
+        tumban el chequeo.
+        """
+        import json
+        from services.health_service import estado_salud
+
+        estado = estado_salud()
+        if como_json:
+            click.echo(json.dumps(estado, ensure_ascii=False, indent=2))
+        else:
+            for nombre, ok in estado['checks'].items():
+                icono = '✓' if ok else '✗'
+                click.echo(f'{icono} {nombre}: {"ok" if ok else "fallo"}')
+            if estado['disco_libre_mb'] is not None:
+                click.echo(f'  Disco libre: {estado["disco_libre_mb"]} MB')
+            if estado['respaldo_dias'] is not None:
+                click.echo(f'  Último respaldo: hace {estado["respaldo_dias"]} días')
+            for aviso in estado['advertencias']:
+                click.echo(click.style('⚠ ' + aviso, fg='yellow'))
+            for error in estado['errores']:
+                click.echo(click.style('✗ ' + error, fg='red'))
+            click.echo('Estado: ' + ('OK' if estado['ok'] else 'ERROR'))
+        if not estado['ok']:
+            raise SystemExit(1)
+
+    @app.cli.command('alertas')
+    @click.option('--dias-contrato', default=30, type=click.IntRange(min=1),
+                  show_default=True,
+                  help='Días de antelación para avisar de contratos')
+    @click.option('--json', 'como_json', is_flag=True,
+                  help='Salida en JSON para monitoreo')
+    def alertas_command(dias_contrato, como_json):
+        """Muestra stock bajo, contratos próximos y respaldo vencido.
+
+        Pensado para cron: código de salida 1 si hay alguna alerta.
+        """
+        import json
+        from services.health_service import alertas_operativas, hay_alertas
+
+        datos = alertas_operativas(dias_contrato)
+        if como_json:
+            click.echo(json.dumps(datos, ensure_ascii=False, indent=2))
+        else:
+            if datos['stock_bajo']:
+                click.echo(click.style('Stock bajo:', fg='yellow'))
+                for p in datos['stock_bajo']:
+                    click.echo(
+                        f"  - {p['nombre']}: {p['cantidad']} {p['unidad']} "
+                        f"(mínimo {p['minima']})")
+            if datos['contratos']:
+                click.echo(click.style('Contratos por vencer:', fg='yellow'))
+                for c in datos['contratos']:
+                    click.echo(
+                        f"  - {c['cliente']}: próxima visita "
+                        f"{c['proxima_visita']} ({c['frecuencia']})")
+            if datos['respaldo_vencido']:
+                dias = datos['respaldo_dias']
+                detalle = ('sin respaldos' if dias is None
+                           else f'hace {dias} días')
+                click.echo(click.style(
+                    f'Respaldo: {detalle} (recomendado <= 7 días)', fg='red'))
+            if not hay_alertas(datos):
+                click.echo('Sin alertas operativas.')
+        if hay_alertas(datos):
+            raise SystemExit(1)
 
     @app.cli.command('crear-usuario')
     @click.option('--nombre', prompt='Nombre del usuario', help='Nombre completo del usuario')

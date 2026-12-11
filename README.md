@@ -287,6 +287,17 @@ recientes. Los respaldos manuales no se rotan.
 
 > ⚡ **Consejo**: Realice respaldos regularmente, especialmente antes de actualizaciones o en zonas con inestabilidad eléctrica frecuente.
 
+### Monitoreo y alertas
+
+- **`GET /healthz`** (público): responde `200` con `{"status": "ok"}` si la
+  base y el disco están bien, o `503` si hay un fallo crítico.
+- **`flask diagnostico`**: revisa base, disco y antigüedad del respaldo.
+- **`flask alertas`**: muestra stock bajo, contratos con visita en los próximos
+  30 días y respaldo vencido; sale con código 1 si hay algo pendiente.
+
+Para programarlos automáticamente, usa las unidades de `deploy/` o el ejemplo
+de cron de [`deploy/README.md`](deploy/README.md).
+
 ---
 
 ## 📁 Estructura del Proyecto
@@ -301,6 +312,7 @@ workspace/
 ├── PULL_REQUEST.md          # Guía para contribuciones
 ├── DESPLEGAR.md             # Guía completa de instalación y despliegue
 ├── INSTRUCCIONES_PRUEBAS_MOVIL.md  # Pruebas de acceso móvil/PWA
+├── deploy/                  # Unidades systemd y cron para respaldos/alertas
 │
 └── taller_impresoras/       # Directorio principal de la aplicación
     ├── app.py               # Punto de entrada (factory create_app + CLI)
@@ -317,6 +329,8 @@ workspace/
     ├── services/            # Lógica de negocio y extensiones
     │   ├── extensions.py    # db, login_manager, migrate (Flask-Migrate)
     │   ├── dashboard_service.py  # Estadísticas del panel
+    │   ├── backup_service.py     # Copia/verificación/rotación de respaldos
+    │   ├── health_service.py     # Salud (/healthz) y alertas operativas
     │   └── pdf_service.py   # Generación de PDFs (fpdf2 + DejaVu Sans)
     │
     ├── migrations/          # Migraciones Alembic (esquema de BD versionado)
@@ -384,6 +398,8 @@ Ejecutados desde `taller_impresoras/` con el entorno virtual activado:
 | `flask purge-audit-log --dias N [--si]` | Purga la bitácora de auditoría más antigua a N días (única vía de borrado) |
 | `flask purge-login-intentos --dias N` | Purga intentos de login antiguos (rate limiting) |
 | `flask backup-auto [--retener N] [--directorio RUTA]` | Crea un respaldo verificado y rota los automáticos |
+| `flask diagnostico [--json]` | Comprueba base, disco y último respaldo (exit 1 si falla) |
+| `flask alertas [--dias-contrato N] [--json]` | Stock bajo, contratos por vencer y respaldo viejo (exit 1 si hay alertas) |
 | `flask fix-dates [--dry-run]` | Convierte fechas históricas en texto a tipos date/datetime nativos |
 
 ### Desarrollo y CI

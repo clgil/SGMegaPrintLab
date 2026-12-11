@@ -1,0 +1,15 @@
+[Unit]
+Description=SGMegaPrintLab - respaldo verificado de SQLite
+After=network.target
+
+[Service]
+Type=oneshot
+# Ajusta estas rutas y el usuario a tu instalación real.
+WorkingDirectory=/opt/SGMegaPrintLab/taller_impresoras
+EnvironmentFile=-/opt/SGMegaPrintLab/.env
+Environment=FLASK_ENV=production
+ExecStart=/opt/SGMegaPrintLab/taller_impresoras/venv/bin/flask --app app backup-auto --retener 30
+User=sgmega
+Group=sgmega
+Nice=10
+IOSchedulingClass=idle

@@ -1,0 +1,14 @@
+[Unit]
+Description=SGMegaPrintLab - alertas de stock, contratos y respaldos
+After=network.target
+
+[Service]
+Type=oneshot
+# Ajusta estas rutas y el usuario a tu instalación real.
+WorkingDirectory=/opt/SGMegaPrintLab/taller_impresoras
+EnvironmentFile=-/opt/SGMegaPrintLab/.env
+Environment=FLASK_ENV=production
+ExecStart=/opt/SGMegaPrintLab/taller_impresoras/venv/bin/flask --app app alertas
+User=sgmega
+Group=sgmega
+Nice=10

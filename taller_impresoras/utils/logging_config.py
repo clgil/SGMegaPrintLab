@@ -73,8 +73,9 @@ def configurar_logging(app):
 
     @app.after_request
     def _registrar_peticion(response):
-        # Los estáticos no aportan valor y son muy numerosos.
-        if request.endpoint == 'static':
+        # Los estáticos y el chequeo de salud no aportan valor y son muy
+        # numerosos si un monitor consulta /healthz cada pocos segundos.
+        if request.endpoint in ('static', 'healthz'):
             return response
         inicio = getattr(g, '_inicio_peticion', None)
         duracion_ms = (perf_counter() - inicio) * 1000 if inicio else 0.0
