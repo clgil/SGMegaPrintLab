@@ -31,7 +31,7 @@
 
     {% if current_user.is_authenticated %}
     <!-- Barra de navegación inferior estilo app (SOLO móvil < 768px) -->
-    <nav class="mobile-bottom-nav d-flex d-md-none">
+    <nav class="mobile-bottom-nav d-flex d-md-none" aria-label="Navegación móvil">
         <div class="mobile-bottom-nav-container">
             <a href="{{ url_for('dashboard') }}" class="mobile-nav-item {% if request.endpoint == 'dashboard' %}active{% endif %}" aria-label="Dashboard">
                 <i class="bi bi-speedometer2"></i>
@@ -177,7 +177,7 @@
     
     
     <!-- Sidebar fijo para pantallas grandes (md+) -->
-    <nav class="sidebar" id="sidebar">
+    <nav class="sidebar" id="sidebar" aria-label="Navegación principal">
         <div class="sidebar-header">
             <div class="taller-brand">
                 {% if config_taller.get('logotipo_taller') %}
@@ -376,7 +376,7 @@
         <div class="container-fluid">
         <!-- Breadcrumbs -->
         {% block breadcrumbs %}
-        <nav class="breadcrumbs">
+        <nav class="breadcrumbs" aria-label="Ruta de navegación">
             <div class="breadcrumb-item">
                 <a href="{{ url_for('dashboard') }}">Dashboard</a>
             </div>

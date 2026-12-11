@@ -101,7 +101,7 @@ Se implementó la **Fase 1 — Seguridad y viabilidad** del plan de análisis:
 
 **Resultado de los tests:** `76 passed`. `ruff check .` sin errores.
 
-> ✅ **Estado del repositorio:** Fase 5 en el commit más reciente (rama `fase-1-seguridad`, **sin push**). Ver §9.
+> ✅ **Estado del repositorio:** Fase 5 en `dcf485b` (rama `fase-1-seguridad`, **sin push**). Ver §9.
 
 
 ---
@@ -728,7 +728,7 @@ Las cinco fases están commiteadas **en local**, sin publicar:
 | `4956bca` | Fase 2: inventario, estados, rate limiting, auditoría, CSP y PWA |
 | `9450586` | Fase 3: limpieza, CI+ruff, logging, respaldos/CLI, índices, CSP con nonce y tests de permisos |
 | `9838be6` | Fase 4: `/healthz`, `diagnostico`, `alertas`, systemd/cron y tests |
-| (Fase 5) | Accesibilidad: salto al contenido, foco, `aria-current`, errores y estados vacíos |
+| `dcf485b` | Fase 5: accesibilidad, salto al contenido, foco, `aria-current`, errores y estados vacíos |
 
 Para publicar cuando se decida:
 

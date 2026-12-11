@@ -106,7 +106,7 @@
                             {% if page != piezas.page %}
                             <li class="page-item"><a class="page-link" href="{{ url_for('inventario.index', pagina=page, categoria_id=categoria_seleccionada, stock_bajo=mostrar_stock_bajo, busqueda=busqueda_nombre) }}">{{ page }}</a></li>
                             {% else %}
-                            <li class="page-item active"><span class="page-link">{{ page }}</span></li>
+                            <li class="page-item active"><span class="page-link" aria-current="page">{{ page }}</span></li>
                             {% endif %}
                         {% else %}
                             <li class="page-item disabled"><span class="page-link">...</span></li>
