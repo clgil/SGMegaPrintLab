@@ -80,7 +80,7 @@ Se implementó la **Fase 1 — Seguridad y viabilidad** del plan de análisis:
 
 **Resultado de los tests:** `72 passed`. `ruff check .` sin errores.
 
-> ✅ **Estado del repositorio:** Fase 1 en `6145fec`, Fase 2 en `4956bca`, Fase 3 en `9450586`/`c30e988`/`ffae4b9` y Fase 4 en el commit más reciente (rama `fase-1-seguridad`, **sin push**). Ver §9.
+> ✅ **Estado del repositorio:** Fase 1 en `6145fec`, Fase 2 en `4956bca`, Fase 3 en `9450586`/`c30e988`/`ffae4b9` y Fase 4 en `9838be6` (rama `fase-1-seguridad`, **sin push**). Ver §9.
 
 
 ---
@@ -641,7 +641,7 @@ Las cuatro fases están commiteadas **en local**, sin publicar:
 | `6145fec` | Fase 1: CSRF, `SECRET_KEY`, plantillas, validación y respaldos |
 | `4956bca` | Fase 2: inventario, estados, rate limiting, auditoría, CSP y PWA |
 | `9450586` | Fase 3: limpieza, CI+ruff, logging, respaldos/CLI, índices, CSP con nonce y tests de permisos |
-| (Fase 4) | Operación: `/healthz`, `diagnostico`, `alertas`, systemd/cron y tests |
+| `9838be6` | Fase 4: `/healthz`, `diagnostico`, `alertas`, systemd/cron y tests |
 
 Para publicar cuando se decida:
 
