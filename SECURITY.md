@@ -304,6 +304,15 @@ Este proyecto implementa defensas contra:
 
 ## 📝 Changelog de Seguridad
 
+### v1.9.0 - Purga del historial Git (diciembre 2026)
+
+✅ Eliminados del historial local `instance/taller.db`, `cookies.txt` y `server.log`
+✅ Reescritura completa con `git filter-repo`; copias de seguridad previas fuera del repo
+✅ Verificado que las rutas ya no aparecen en ningún commit
+⚠️ El remoto de GitHub conserva la historia antigua hasta coordinar un
+   `push --force-with-lease` y la purga de cachés de GitHub
+⚠️ Rotar `SECRET_KEY` y contraseñas que hayan estado expuestas
+
 ### v1.8.0 - Fotos de órdenes (diciembre 2026)
 
 ✅ Validación por magic bytes (PNG/JPG/GIF/WebP), no por extensión

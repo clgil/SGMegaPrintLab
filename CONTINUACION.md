@@ -80,7 +80,7 @@ Se implementó la **Fase 1 — Seguridad y viabilidad** del plan de análisis:
 
 **Resultado de los tests:** `72 passed`. `ruff check .` sin errores.
 
-> ✅ **Estado del repositorio:** Fase 1 en `6145fec`, Fase 2 en `4956bca`, Fase 3 en `9450586`/`c30e988`/`ffae4b9` y Fase 4 en `9838be6` (rama `fase-1-seguridad`, **sin push**). Ver §9.
+> ✅ **Estado del repositorio:** Fase 1 en `148e6e6`, Fase 2 en `aff7a1e`, Fase 3 en `c1b6b96`/`961a546`/`31fbddb` y Fase 4 en `e274f11` (rama `fase-1-seguridad`, **sin push**). Hashes posteriores a la purga del historial; ver §9.
 
 ### 1.5. Fase 5 — Experiencia de usuario y accesibilidad
 
@@ -101,7 +101,7 @@ Se implementó la **Fase 1 — Seguridad y viabilidad** del plan de análisis:
 
 **Resultado de los tests:** `76 passed`. `ruff check .` sin errores.
 
-> ✅ **Estado del repositorio:** Fase 5 en `dcf485b`/`2ad07a1` (rama `fase-1-seguridad`, **sin push**). Ver §9.
+> ✅ **Estado del repositorio:** Fase 5 en `ba46c75`/`01733e0` (rama `fase-1-seguridad`, **sin push**). Ver §9.
 
 ### 1.6. Fase 6 — Recuperación ante desastres
 
@@ -121,12 +121,12 @@ Se implementó la **Fase 1 — Seguridad y viabilidad** del plan de análisis:
 Prueba manual del ciclo completo sobre `/tmp`: se creó un cliente, se respaldó,
 se borró y se restauró; el cliente volvió y se generó un respaldo de seguridad.
 
-> ✅ **Estado del repositorio:** Fase 6 en `489e58d` (rama `fase-1-seguridad`, **sin push**). Ver §9.
+> ✅ **Estado del repositorio:** Fase 6 en `567ced8` (rama `fase-1-seguridad`, **sin push**). Ver §9.
 
 ### 1.7. Fotos de recepción y entrega (trabajo local incorporado)
 
 Trabajo que estaba sin commitear de otra sesión, revisado y guardado en
-`1e2d9a5`:
+`14b592c`:
 
 | # | Tarea | Estado |
 |---|-------|--------|
@@ -851,25 +851,52 @@ Las seis fases y el trabajo local de fotos están commiteados **en local**, sin 
 
 | Commit | Contenido |
 |---|---|
-| `6145fec` | Fase 1: CSRF, `SECRET_KEY`, plantillas, validación y respaldos |
-| `4956bca` | Fase 2: inventario, estados, rate limiting, auditoría, CSP y PWA |
-| `9450586` | Fase 3: limpieza, CI+ruff, logging, respaldos/CLI, índices, CSP con nonce y tests de permisos |
-| `9838be6` | Fase 4: `/healthz`, `diagnostico`, `alertas`, systemd/cron y tests |
-| `dcf485b` | Fase 5: accesibilidad, salto al contenido, foco, `aria-current`, errores y estados vacíos |
-| `2ad07a1` | Fase 5: nombres de navegación y paginación accesible |
-| `489e58d` | Fase 6: restauración desde CLI con respaldo previo y reversión automática |
-| `1e2d9a5` | Fotos de órdenes, vista antes/después, tema oscuro e iconos Bootstrap |
+| `148e6e6` | Fase 1: CSRF, `SECRET_KEY`, plantillas, validación y respaldos |
+| `aff7a1e` | Fase 2: inventario, estados, rate limiting, auditoría, CSP y PWA |
+| `c1b6b96` | Fase 3: limpieza, CI+ruff, logging, respaldos/CLI, índices, CSP con nonce y tests de permisos |
+| `e274f11` | Fase 4: `/healthz`, `diagnostico`, `alertas`, systemd/cron y tests |
+| `ba46c75` | Fase 5: accesibilidad, salto al contenido, foco, `aria-current`, errores y estados vacíos |
+| `01733e0` | Fase 5: nombres de navegación y paginación accesible |
+| `567ced8` | Fase 6: restauración desde CLI con respaldo previo y reversión automática |
+| `14b592c` | Fotos de órdenes, vista antes/después, tema oscuro e iconos Bootstrap |
 
-Para publicar cuando se decida:
+### 9.1. Purga del historial (14/12/2026)
+
+Se reescribió toda la historia local con `git filter-repo --invert-paths` para
+eliminar:
+
+- `taller_impresoras/instance/taller.db`
+- `taller_impresoras/cookies.txt`
+- `taller_impresoras/server.log`
+
+Consecuencias:
+
+- **Todos los hashes cambiaron.** Los hashes citados en documentos anteriores
+  a esta fecha ya no existen; la tabla de arriba usa los nuevos.
+- Verificado con `git log --all --name-only` que ninguna de esas rutas queda
+  en el historial.
+- Copias de seguridad previas (fuera del repositorio):
+  `/home/megakaos/backups-sgmega/SGMegaPrintLab-pre-purga-20261214-094117.bundle`
+  y `...-git-pre-purga-20261214-094117.tar.gz`.
+- `git filter-repo` quitó el remoto `origin`; se volvió a añadir **sin hacer
+  `fetch`** para no reintroducir los objetos antiguos.
+- El historial de GitHub **sigue conteniendo** esos archivos hasta que se
+  coordine un `push --force-with-lease` (o se reescriba el remoto) y GitHub
+  purgue sus cachés. No se hizo `push`.
+- Rotar igualmente `SECRET_KEY` y contraseñas que hayan estado en esos
+  archivos o en commits antiguos.
+
+Para publicar cuando se decida (coordinando antes el remoto, porque la
+historia fue reescrita):
 
 ```bash
 cd SGMegaPrintLab
-git push -u origin fase-1-seguridad
+git push --force-with-lease origin fase-1-seguridad
 ```
 
 > No se ha hecho `push` a propósito. Antes de publicar, revisa `git diff` de `static/css/bootstrap.min.css` y `static/js/bootstrap.bundle.min.js` (ya venían modificados por el usuario y se incluyeron en el commit de Fase 1).
 
-> Si el repositorio es público, **no** vuelvas a añadir `instance/taller.db`, `cookies.txt` ni `server.log`. El `.gitignore` ya los excluye, pero el historial antiguo todavía los contiene: hay que purgarlo y rotar credenciales.
+> El `.gitignore` ya excluye `instance/taller.db`, `cookies.txt`, `server.log` y `static/uploads/`. No vuelvas a añadirlos.
 
 ---
 
