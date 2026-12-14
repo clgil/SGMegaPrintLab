@@ -1,0 +1,23 @@
+[Unit]
+Description=SGMegaPrintLab (Flask + Gunicorn)
+After=network.target
+
+[Service]
+Type=simple
+User=sgmega
+Group=www-data
+WorkingDirectory=/opt/SGMegaPrintLab/taller_impresoras
+EnvironmentFile=-/opt/SGMegaPrintLab/.env
+Environment=FLASK_ENV=production
+ExecStart=/opt/SGMegaPrintLab/taller_impresoras/venv/bin/gunicorn \
+    --workers 2 \
+    --bind 127.0.0.1:8000 \
+    --timeout 120 \
+    --error-logfile - \
+    app:create_app()
+Restart=on-failure
+RestartSec=5
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

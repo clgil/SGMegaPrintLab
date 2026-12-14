@@ -2,6 +2,11 @@
 
 **Adaptado a la realidad cubana - Junio 2026**
 
+> 📘 **Guía vigente:** la instalación completa, el despliegue en hosting/VPS,
+> las variables de entorno, los respaldos y la seguridad se documentan en el
+> [`README.md` de la raíz](../README.md). Este documento es un resumen del
+> módulo y puede quedar desactualizado en detalles operativos.
+
 ## Descripción
 
 Sistema informático offline para automatizar la gestión de un taller independiente de reparación y mantenimiento de impresoras. Diseñado específicamente para las condiciones operativas, económicas y logísticas de Cuba.
@@ -24,8 +29,8 @@ Sistema informático offline para automatizar la gestión de un taller independi
 - Resolución: 1024x768 o superior
 
 ### Software
-- Python 3.8 o superior
-- Windows 7/10 o Linux (Ubuntu, Nova)
+- Python 3.10 o superior
+- Windows 10/11 o Linux (Ubuntu, Debian o similar)
 
 ## Instalación
 
@@ -40,8 +45,14 @@ Sistema informático offline para automatizar la gestión de un taller independi
    - Verificará que Python esté instalado
    - Creará un entorno virtual
    - Instalará las dependencias
-   - Inicializará la base de datos
-   - Iniciará el servidor
+   - Aplicará las migraciones (`flask db upgrade`)
+   - Creará los datos iniciales (`flask init-db`)
+
+4. Inicie el servidor manualmente:
+   ```batch
+   venv\Scripts\activate
+   python app.py
+   ```
 
 ### En Linux
 
@@ -51,16 +62,19 @@ Sistema informático offline para automatizar la gestión de un taller independi
    chmod +x install.sh
    ./install.sh
    ```
+3. Active el entorno e inicie:
+   ```bash
+   source venv/bin/activate
+   python app.py
+   ```
 
 ### Instalación Manual
 
 Si prefiere instalar manualmente:
 
 ```bash
-# Crear entorno virtual
+# Crear y activar el entorno virtual
 python -m venv venv
-
-# Activar entorno virtual
 # Windows:
 venv\Scripts\activate
 # Linux:
@@ -69,9 +83,19 @@ source venv/bin/activate
 # Instalar dependencias
 pip install -r requirements.txt
 
+# Crear .env a partir de la plantilla y definir SECRET_KEY
+cp ../.env.example ../.env
+
+# Esquema primero, datos después
+flask --app app db upgrade
+flask --app app init-db
+
 # Iniciar la aplicación
 python app.py
 ```
+
+> **Orden obligatorio:** `flask db upgrade` crea o actualiza las tablas;
+> `flask init-db` solo inserta datos iniciales y no crea tablas.
 
 > **Nota:** `pip install -r requirements.txt` ya **no requiere dependencias del
 > sistema operativo** (ni libpango, ni cairo, ni libharfbuzz). La generación de
@@ -102,9 +126,10 @@ exclusivamente en **fpdf2**:
 2. Navegue a: `http://localhost:5000`
 3. Inicie sesión con:
    - **Usuario**: `admin`
-   - **Contraseña**: `admin123`
+   - **Contraseña**: la definida en `ADMIN_PASSWORD` o la que `flask init-db`
+     generó y mostró **una sola vez** durante la instalación.
 
-> 🔒 Cambie esta contraseña inmediatamente después del primer acceso (menú lateral → **Cambiar Clave**). Desde octubre de 2026 la contraseña por defecto es `admin123` (anteriormente era `Taller2026`).
+> 🔒 Cambie esta contraseña inmediatamente después del primer acceso (menú lateral → **Cambiar Clave**). No existe una contraseña fija conocida: si la perdió, restablézcala desde la consola como se indica más abajo.
 
 ### Módulos Disponibles
 
@@ -236,8 +261,9 @@ taller_impresoras/
 │   ├── auditoria/         # Plantillas de auditoría
 │   ├── backup/            # Plantillas de respaldo
 │   └── ayuda/             # Plantillas de ayuda
-├── backup/                 # Respaldos de base de datos
-└── instance/               # Base de datos SQLite (auto-generada)
+├── backup/                 # Respaldos de base de datos (no versionado)
+├── logs/                   # app.log rotativo (no versionado)
+└── instance/               # Base de datos SQLite (no versionada)
     └── taller.db
 ```
 
@@ -245,39 +271,52 @@ taller_impresoras/
 
 | Comando | Descripción |
 |---------|-------------|
-| `flask db upgrade` | Crea/actualiza el esquema de la BD con Alembic (necesario antes de `init-db`) |
-| `flask init-db` | Crea los datos iniciales: usuario `admin` / `admin123` y configuración tributaria. Ya no crea tablas |
-| `flask crear-usuario` | Crea un usuario desde la terminal |
-| `flask purge-audit-log --dias N [--si]` | Purga la bitácora de auditoría (única vía autorizada de borrado) |
-| `flask fix-dates [--dry-run]` | Normaliza fechas históricas en texto a tipos date/datetime |
+| `flask --app app db upgrade` | Crea/actualiza el esquema de la BD con Alembic (necesario antes de `init-db`) |
+| `flask --app app db current` | Muestra la revisión aplicada (cabeza: `3c7e9a1b5d24`) |
+| `flask --app app init-db` | Crea los datos iniciales (admin, configuración y técnico). No crea tablas |
+| `flask --app app crear-usuario` | Crea un usuario desde la terminal |
+| `flask --app app backup-auto --retener 30` | Respaldo verificado con rotación |
+| `flask --app app restaurar ARCHIVO --si` | Restaura con respaldo previo y reversión |
+| `flask --app app diagnostico` | Revisa base, disco y último respaldo |
+| `flask --app app alertas` | Stock bajo, contratos próximos y respaldo vencido |
+| `flask --app app purge-audit-log --dias N [--si]` | Purga la bitácora de auditoría (única vía autorizada de borrado) |
+| `flask --app app purge-login-intentos --dias N` | Purga intentos de login antiguos |
+| `flask --app app fix-dates [--dry-run]` | Normaliza fechas históricas en texto a tipos date/datetime |
 
 ## Solución de Problemas
 
 ### La aplicación no inicia
 
-1. Verifique que Python 3.8+ esté instalado: `python --version`
+1. Verifique que Python 3.10+ esté instalado: `python --version`
 2. Asegúrese de que el entorno virtual esté activado
 3. Reinstale las dependencias: `pip install -r requirements.txt`
+4. Revise `logs/app.log` o la consola para ver el error real
 
 ### Error de base de datos
 
-1. Elimine el archivo `instance/taller.db`
-2. Reinicie la aplicación (se creará automáticamente)
-3. Restaure desde un respaldo si tiene datos importantes
+1. **No borre** `instance/taller.db`: contiene todos los datos del taller.
+2. Ejecute `flask --app app db upgrade` para aplicar migraciones pendientes.
+3. Si la base está dañada, detenga la aplicación y restaure el último respaldo
+   con `flask --app app restaurar ARCHIVO --si`.
+4. Si no hay respaldo, haga una copia del archivo antes de cualquier reparación
+   manual y consulte el README principal.
 
 ### Puerto ya en uso
 
-El puerto 5000 está siendo usado por otra aplicación. Puede cambiar el puerto en `app.py`:
+El puerto 5000 está ocupado. Use otra variable de entorno sin editar el código:
 
-```python
-app.run(host='127.0.0.1', port=5001, debug=False)
+```bash
+FLASK_PORT=5001 python app.py
 ```
+
+En producción, cambie el `--bind` de Gunicorn.
 
 ## Seguridad
 
-- Las contraseñas se almacenan con hash bcrypt
-- Sesiones protegidas con clave secreta
-- Se recomienda cambiar la contraseña por defecto después de la primera instalación
+- Las contraseñas se almacenan con hash seguro de **Werkzeug (scrypt)**, nunca en texto plano
+- Sesiones y CSRF firmados; en producción se exige `SECRET_KEY` y HTTPS
+- Cambie la contraseña inicial después del primer acceso
+- Los detalles y el checklist de producción están en [`../SECURITY.md`](../SECURITY.md)
 
 ## Actualización de Contraseña
 

@@ -13,7 +13,7 @@ REM Verificar Python
 python --version >nul 2>&1
 if errorlevel 1 (
     echo ERROR: Python no esta instalado o no esta en el PATH
-    echo Por favor instale Python 3.8 o superior desde https://python.org
+    echo Por favor instale Python 3.10 o superior desde https://python.org
     pause
     exit /b 1
 )
@@ -90,6 +90,8 @@ echo   2. Ejecute: python app.py
 echo   3. Abra su navegador en: http://localhost:5000
 echo.
 echo Usuario por defecto: admin
-echo Contrasena: admin123   ^(cambiarla tras el primer acceso^)
+echo Contrasena: la generada durante la instalacion ^(se mostro una sola vez^)
+echo             o la definida en ADMIN_PASSWORD dentro de .env.
+echo Cambiela tras el primer acceso.
 echo.
 pause

@@ -12,7 +12,7 @@ echo ""
 # Verificar Python
 if ! command -v python3 &> /dev/null; then
     echo "ERROR: Python3 no esta instalado"
-    echo "Por favor instale Python 3.8 o superior:"
+    echo "Por favor instale Python 3.10 o superior:"
     echo "  Ubuntu/Debian: sudo apt install python3 python3-pip python3-venv"
     echo "  Fedora: sudo dnf install python3 python3-pip"
     exit 1
@@ -93,5 +93,7 @@ echo "  2. Ejecute: python app.py"
 echo "  3. Abra su navegador en: http://localhost:5000"
 echo ""
 echo "Usuario por defecto: admin"
-echo "Contrasena: admin123   (cambiarla tras el primer acceso)"
+echo "Contrasena: la generada durante la instalacion (se mostro una sola vez)"
+echo "            o la definida en ADMIN_PASSWORD dentro de .env."
+echo "Cambiela tras el primer acceso."
 echo ""

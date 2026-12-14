@@ -833,7 +833,8 @@ flask --app app purge-login-intentos --dias 2
 | `taller_impresoras/models.py` | Modelos + hooks de auditoría + `IntentoLogin` + índices. |
 | `taller_impresoras/ruff.toml` | Reglas de lint (E9/F). |
 | `.github/workflows/python-app.yml` | CI: lint + tests en todas las ramas/PRs. |
-| `deploy/` | Unidades systemd y cron para respaldos/alertas. |
+| `deploy/` | Servicio Gunicorn, Nginx y timers/cron de respaldos y alertas. Guía en `deploy/README.md`. |
+| `README.md` | Guía vigente de instalación local y despliegue en hosting/VPS. |
 | `taller_impresoras/routes/auth.py` | Login, registro, logout, cambio de contraseña. |
 | `taller_impresoras/routes/ordenes.py` | Núcleo de órdenes, stock y validación. |
 | `taller_impresoras/routes/inventario.py` | Inventario; usa el servicio transaccional. |
@@ -923,3 +924,25 @@ git push origin fase-1-seguridad
 ## 10. Resumen en una frase
 
 Las Fases 1 a 6 dejan el sistema **sin CSRF ausente, sin clave secreta pública, sin `admin123`, con inventario transaccional y trazable, máquina de estados, rate limiting persistente, auditoría fiable, CSP con nonce, subidas validadas, respaldos verificados con rotación y CLI, restauración con respaldo previo y reversión automática, fotos de recepción/entrega con vista «antes/después», logging operativo, índices, CI con lint, `/healthz`, diagnóstico y alertas operativas, y una interfaz accesible con salto al contenido, foco visible, errores claros, tema oscuro sin destello y estados vacíos útiles**, respaldado por 87 tests y publicado en un repositorio recreado sin la historia antigua. Pendiente principal: rotar los secretos que pudieron quedar expuestos, instalar los timers en el servidor y, si se desea, conectar alertas externas.
+
+---
+
+## Anexo. Actualización de la documentación de despliegue (2026-12-14)
+
+- `README.md` se reescribió como documento autoritativo: requisitos, inicio
+  rápido en Windows/Linux, instalación manual, `wheelhouse` sin Internet,
+  variables de `.env`, despliegue en VPS con Gunicorn + Nginx + systemd +
+  HTTPS, migraciones, respaldos/restauración, monitoreo, seguridad y
+  solución de problemas.
+- `deploy/` incorpora `sgmegaprintlab.service` (Gunicorn) y
+  `nginx-sgmegaprintlab.conf`; `deploy/README.md` explica la instalación,
+  los timers, cron, la recuperación desde consola y `/healthz`.
+- `install.sh` e `install.bat` ya no imprimen `admin123`: indican que la
+  contraseña se genera en `init-db` o se toma de `ADMIN_PASSWORD`, y exigen
+  Python 3.10+.
+- `taller_impresoras/README.md` se corrigió (Python 3.10+, sin contraseña
+  fija, hash Werkzeug/scrypt, no borrar `instance/taller.db`).
+- `DESPLEGAR.md` y `PULL_REQUEST.md` quedan marcados como históricos donde
+  contradicen la guía vigente.
+- Sigue pendiente rotar `SECRET_KEY`, la contraseña de `admin` y cualquier
+  credencial expuesta, e instalar los timers en el servidor real.

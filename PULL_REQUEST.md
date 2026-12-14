@@ -5,6 +5,8 @@
 Este documento resume las **mejoras críticas de seguridad**, **enhancements de UX** y la **evolución arquitectónica** implementadas en SGMegaPrintLab (auditoría de código + refactorización + migraciones).
 
 > ℹ️ **Actualización (octubre 2026)**: la contraseña por defecto del administrador cambió de `Taller2026` a **`admin123`** (ver `app.py`, comando `flask init-db`). El resto de credenciales citadas históricamente en este documento quedan obsoletas.
+>
+> ⚠️ **Corrección (diciembre 2026):** `admin123` también quedó obsoleta. `flask init-db` usa `ADMIN_PASSWORD` o genera una contraseña aleatoria que se muestra una sola vez. Consulte el `README.md` vigente.
 
 ## 🔴 Problemas de Seguridad Corregidos
 

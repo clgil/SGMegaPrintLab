@@ -1,5 +1,14 @@
 # 🚀 SGMegaPrintLab — Guía de Despliegue e Instalación
 
+> ⚠️ **Documento histórico (octubre de 2026).** La guía vigente y verificada es
+> [`README.md`](README.md). Esta versión se conserva como referencia, pero
+> contiene datos desactualizados: exige Python 3.8 cuando el mínimo real es
+> **3.10**; menciona la contraseña `admin123`, que ya **no existe**; y lista
+> dependencias que ya no se usan (`bcrypt`, `reportlab`, `WeasyPrint`). Las
+> dependencias reales están en `taller_impresoras/requirements.txt`.
+> `flask init-db` usa `ADMIN_PASSWORD` o genera una contraseña aleatoria que se
+> muestra una sola vez. Para producción siga el README principal.
+
 **Sistema de Gestión para Taller de Reparación y Mantenimiento de Impresoras**
 *Adaptado a la realidad cubana · Octubre 2026*
 

@@ -2,536 +2,827 @@
 
 <div align="center">
 
-![Python](https://img.shields.io/badge/Python-3.9+-blue.svg)
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)
 ![Flask](https://img.shields.io/badge/Flask-3.0.0-green.svg)
 ![SQLite](https://img.shields.io/badge/SQLite-Lightweight-orange.svg)
 ![License](https://img.shields.io/badge/License-Internal-red.svg)
 
 **Sistema de Gestión para Taller de Reparación y Mantenimiento de Impresoras**
 
-*Adaptado a la realidad cubana - Junio 2026*
+*Adaptado a la realidad cubana · Diciembre 2026*
 
-> 🚀 **¿Quieres instalarlo o desplegarlo?** Consulta la guía completa con instrucciones exactas y explicadas: **[DESPLEGAR.md](DESPLEGAR.md)** (instalación local en Windows/Linux, despliegue en hosting con Gunicorn + Nginx + systemd, actualizaciones seguras con `flask db upgrade` y respaldos).
-
-[Características](#-características-principales) • [Instalación](#-instalación) • [Uso](#-uso-del-sistema) • [Módulos](#-módulos-disponibles) • [Documentación](#-documentación)
+[Requisitos](#2-requisitos) • [Inicio rápido](#3-inicio-rápido-local) • [Configuración](#4-configuración-env) • [Hosting/VPS](#6-despliegue-en-hosting-vps) • [Actualizaciones](#7-actualizaciones-y-migraciones) • [Respaldos](#8-respaldos-y-restauración) • [Problemas](#11-solución-de-problemas)
 
 </div>
 
 ---
 
-## 📋 Descripción
+## 1. Descripción
 
-SGMegaPrintLab es un sistema informático **100% offline** diseñado para automatizar la gestión integral de talleres independientes de reparación y mantenimiento de impresoras. Desarrollado específicamente para las condiciones operativas, económicas y logísticas de Cuba, ofrece una solución robusta, ligera y fácil de usar.
+SGMegaPrintLab es un sistema **100 % offline** para gestionar un taller independiente de reparación y mantenimiento de impresoras. Está pensado para equipos modestos, redes locales sin Internet y talleres que necesitan controlar órdenes, inventario, clientes, contratos, finanzas y respaldos sin depender de servicios externos.
 
-### 🎯 Objetivos
+La aplicación usa **Flask + SQLite**. La base de datos es un solo archivo (`instance/taller.db`), lo que simplifica los respaldos y el traslado entre equipos. Para publicarla en un servidor se usa **Gunicorn + Nginx + systemd**, siempre con **HTTPS**.
 
-- Automatizar el flujo de trabajo del taller
-- Controlar inventario de piezas y consumibles
-- Gestionar órdenes de servicio de principio a fin
-- Generar reportes financieros y operativos
-- Funcionar sin conexión a Internet
-- Operar en equipos con recursos limitados
+> **Documento autoritativo:** este README contiene la guía vigente de instalación y despliegue. `DESPLEGAR.md` se conserva como referencia histórica; si hay contradicción, manda este README.
 
 ---
 
-## ✨ Características Principales
+## 📑 Índice
 
-| Característica | Descripción |
-|---------------|-------------|
-| 🌐 **100% Offline** | No requiere conexión a Internet para funcionar |
-| 💾 **Bajos Recursos** | Funciona en equipos con 1-4 GB de RAM |
-| 🗄️ **SQLite** | Base de datos ligera, portable y sin configuración |
-| 🖥️ **Interfaz Simple** | Botones grandes, navegación clara e intuitiva |
-| 💰 **Moneda CUP** | Todos los precios en pesos cubanos |
-| 🔒 **Respaldo USB** | Copia de seguridad sencilla en memoria externa |
-| 📊 **Reportes CSV** | Exportación de datos para análisis externo |
-| 🔐 **Seguridad** | Hash de contraseña con Werkzeug (scrypt), CSRF y sesiones protegidas |
-
----
-
-## 🛠️ Requisitos del Sistema
-
-### Hardware Mínimo
-
-| Componente | Requisito | Recomendado |
-|-----------|-----------|-------------|
-| **Procesador** | Intel Core i3 / AMD equivalente | Intel Core i5 o superior |
-| **RAM** | 1 GB | 2-4 GB |
-| **Almacenamiento** | 500 MB libres | 1 GB o más |
-| **Resolución** | 1024x768 | 1366x768 o superior |
-
-### Software
-
-- **Python**: 3.9 o superior
-- **Sistema Operativo**: 
-  - Windows 7/10/11
-  - Linux (Ubuntu, Nova)
-- **Navegador**: Chrome, Firefox, Edge (para interfaz web)
+1. [Descripción](#1-descripción)
+2. [Requisitos](#2-requisitos)
+3. [Inicio rápido local](#3-inicio-rápido-local)
+4. [Configuración (.env)](#4-configuración-env)
+5. [Despliegue local](#5-despliegue-local)
+6. [Despliegue en hosting/VPS](#6-despliegue-en-hosting-vps)
+7. [Actualizaciones y migraciones](#7-actualizaciones-y-migraciones)
+8. [Respaldos y restauración](#8-respaldos-y-restauración)
+9. [Monitoreo y alertas](#9-monitoreo-y-alertas)
+10. [Seguridad](#10-seguridad)
+11. [Solución de problemas](#11-solución-de-problemas)
+12. [Comandos de referencia](#12-comandos-de-referencia)
+13. [Estructura del proyecto](#13-estructura-del-proyecto)
+14. [Módulos y características](#14-módulos-y-características)
+15. [Desarrollo y CI](#15-desarrollo-y-ci)
+16. [Licencia](#16-licencia)
 
 ---
 
-## 📦 Instalación
+## 2. Requisitos
 
-### Opción Rápida (Recomendada)
+### 2.1. Hardware
 
-#### En Windows
+| Componente | Mínimo | Recomendado |
+|---|---|---|
+| Procesador | Intel Core i3 / AMD equivalente | Intel Core i5 o superior |
+| RAM | 1 GB | 2–4 GB |
+| Disco | 500 MB libres + espacio para respaldos | 2 GB o más |
+| Resolución | 1024×768 | 1366×768 o superior |
 
-```batch
-# Abrir CMD o PowerShell en la carpeta del proyecto
-cd taller_impresoras
+Para un VPS: **1 vCPU / 1 GB RAM** es el mínimo; **2 vCPU / 2 GB** es lo recomendable si habrá varios usuarios o PDFs grandes.
+
+### 2.2. Software
+
+- **Python 3.10 o superior** (probado en 3.10 y 3.11; CI ejecuta ambos).
+- **Windows 10/11** o **Linux** (Ubuntu 22.04/24.04, Debian 12 o similar).
+- Navegador moderno: Chrome, Firefox o Edge.
+- **No se necesitan librerías nativas para PDFs**: la generación usa `fpdf2` y las fuentes DejaVu incluidas en `static/fonts/`.
+- En Linux con Gunicorn: `python3-venv`, `python3-pip`, `nginx`, `git` y `ufw`/firewall.
+
+### 2.3. Matriz de escenarios
+
+| Escenario | `FLASK_ENV` | Servidor | HTTPS | `TRUST_PROXY` |
+|---|---|---|---|---|
+| Un solo PC, uso local | `development` | `python app.py` | No hace falta (solo `127.0.0.1`) | vacío |
+| Varios PC en la LAN | `production` | Gunicorn + Nginx | **Sí** | `1` |
+| VPS / hosting con dominio | `production` | Gunicorn + Nginx | **Sí** (Let's Encrypt) | `1` |
+
+> ⚠️ En `production` la aplicación marca las cookies de sesión como `Secure` y genera URLs `https`. Si se sirve por HTTP, el login no persistirá. Para producción se requiere HTTPS.
+
+---
+
+## 3. Inicio rápido local
+
+### 3.1. Windows
+
+1. Instala Python 3.10+ desde [python.org](https://www.python.org/downloads/) y marca **“Add Python to PATH”**.
+2. Copia o clona el proyecto, por ejemplo en `C:\SGMegaPrintLab`.
+3. Abre **CMD** o **PowerShell**:
+
+```bat
+cd C:\SGMegaPrintLab\taller_impresoras
 install.bat
 ```
 
-#### En Linux
+4. Activa el entorno e inicia:
 
-```bash
-# Abrir terminal en la carpeta del proyecto
-cd taller_impresoras
-chmod +x install.sh
-./install.sh
-```
-
-Los scripts automáticos realizarán:
-1. ✅ Verificación de Python instalado
-2. ✅ Creación de entorno virtual
-3. ✅ Instalación de dependencias
-4. ✅ Inicialización de base de datos
-5. ✅ Inicio del servidor
-
-### Instalación Manual
-
-```bash
-# 1. Navegar al directorio del proyecto
-cd taller_impresoras
-
-# 2. Crear entorno virtual
-python -m venv venv
-
-# 3. Activar entorno virtual
-# Windows:
+```bat
 venv\Scripts\activate
-# Linux/Mac:
-source venv/bin/activate
-
-# 4. Instalar dependencias
-pip install -r requirements.txt
-
-# 5. Configurar variables de entorno (opcional pero recomendado)
-cp ../.env.example .env
-# Editar .env y establecer SECRET_KEY segura
-
-# 6. Iniciar la aplicación
 python app.py
 ```
 
-### Configuración de Variables de Entorno
+5. Abre **http://127.0.0.1:5000**.
 
-Para entornos de producción, configure un archivo `.env` basado en `.env.example`:
+`install.bat` crea el `venv`, instala dependencias, ejecuta `flask db upgrade` y `flask init-db`. **No inicia el servidor**; eso lo haces con `python app.py`.
 
-```env
-SECRET_KEY=tu-clave-secreta-muy-segura-aqui
-FLASK_ENV=production
-FLASK_DEBUG=False
-DATABASE_URL=sqlite:///taller.db
-# Opcionales
-LOG_LEVEL=INFO
-LOG_TO_FILE=1
-# LOG_FILE=/var/log/sgmegaprintlab/app.log
-TRUST_PROXY=0
-```
-
-> ⚠️ **Importante**: Nunca haga commit del archivo `.env` real. Use siempre `.env.example` como plantilla.
-
----
-
-## 🚀 Uso del Sistema
-
-### Acceso Inicial
-
-1. Abra su navegador web preferido
-2. Navegue a: `http://localhost:5000`
-3. Inicie sesión con el usuario `admin` y la contraseña que definió en `ADMIN_PASSWORD` (o la aleatoria que imprimió `flask init-db`).
-
-> 🔒 **Importante**: no existe contraseña fija. Si no definió `ADMIN_PASSWORD`, `init-db` muestra una contraseña aleatoria **una sola vez**. Cámbiela tras el primer acceso (menú lateral → **Cambiar Clave**).
-
-### Módulos Disponibles
-
-#### 📊 Panel de Control
-- Vista general de órdenes activas
-- Alertas de stock bajo en tiempo real
-- Ingresos del mes actual
-- Gráficos de ingresos mensuales
-- Filtros por período (hoy, este mes, este año, personalizado)
-- Estadísticas diferenciadas por rol (administrador, técnico, proveedor, cliente)
-
-#### 📋 Órdenes de Reparación
-- Creación de órdenes con numeración automática (OT-AA-0001)
-- Asignación de técnicos responsables
-- Registro detallado de piezas utilizadas
-- Cálculo automático de costos (mano de obra + piezas)
-- Flujo de estados: Recibido → Diagnóstico → Reparación → Listo → Entregado
-- Generación e impresión de recibos
-- Notas internas en órdenes
-- Reingresos por garantía
-
-#### 👥 Clientes
-- Registro de clientes con clasificación:
-  - TCP (Trabajador por Cuenta Propia)
-  - Mypyme
-  - PDL (Persona con Derecho a Lucro)
-  - Empresa Estatal
-  - CNA (Cooperativa No Agropecuaria)
-  - CPA (Cooperativa de Producción Agropecuaria)
-  - Persona natural
-- Búsqueda rápida por nombre o teléfono
-- Historial completo de dispositivos y órdenes
-- Información de contacto detallada
-
-#### 🖨️ Dispositivos
-- Registro de impresoras por cliente
-- Tipos soportados:
-  - Láser
-  - Inyección de tinta
-  - Matricial
-  - Multifuncional
-- Historial de problemas frecuentes
-- Especificaciones técnicas del equipo
-
-#### 📦 Inventario
-- Catálogo completo de piezas y consumibles
-- Control de stock con alertas de mínimo configurable
-- Entradas y salidas automáticas vinculadas a órdenes
-- Categorías personalizables
-- Historial detallado de movimientos
-- Gestión de proveedores
-
-#### 🔧 Técnicos
-- Registro de técnicos del taller
-- Asignación a órdenes de reparación
-- Seguimiento de carga de trabajo
-
-#### 📈 Reportes
-- Ingresos por período (exportable a CSV)
-- Órdenes por estado y técnico
-- Piezas más utilizadas
-- Clientes activos y frecuencia de servicio
-- Gastos operativos
-- Tributos calculados (ISIP, seguridad social)
-
-#### 🤝 Contratos de Mantenimiento
-- Gestión de contratos recurrentes con clientes
-- Frecuencias configurables (semanal, quincenal, mensual, trimestral)
-- Seguimiento de visitas programadas
-- Alertas de mantenimientos próximos
-
-#### 👥 Usuarios
-- Administración de usuarios del sistema
-- Roles: administrador, técnico, proveedor, cliente
-- Control de acceso basado en permisos
-- Activación/desactivación de usuarios
-
-#### 💾 Respaldo y Restauración
-- Crear copia de seguridad de la base de datos
-- Restaurar desde respaldo anterior
-- Configurar datos del taller para impresiones
-- Procedimiento simplificado para USB
-
-#### 📝 Auditoría (solo administradores)
-- Bitácora anti-fraude de todas las acciones sobre los datos (`/admin/auditoria`)
-- Registro automático de creación, edición y eliminación por tabla
-- Solo lectura desde la interfaz: nadie puede borrar sus propios rastros
-- Filtros por usuario, tabla afectada y rango de fechas
-- Purga de registros antiguos solo por línea de comandos (`flask purge-audit-log`)
-
-#### ❓ Ayuda contextual
-- Documentación de uso integrada por módulo (`/ayuda`)
-
-#### 📱 PWA / Acceso móvil
-- Manifiest PWA e instalable como aplicación en el teléfono
-- Service Worker para uso offline de la interfaz
-- Interfaz responsive para tablets y móviles
-
----
-
-## 🔄 Procedimiento de Respaldo y Restauración
-
-### Crear Respaldo
-
-1. Navegue al módulo **"Respaldo"** en el menú lateral
-2. Haga clic en **"Crear Respaldo"**
-3. El sistema generará un archivo `taller_backup_YYYYMMDD_HHMMSS.db`
-4. El respaldo se verifica con `PRAGMA integrity_check` antes de darlo por bueno
-5. Copie este archivo a una memoria USB para mayor seguridad
-
-### Respaldos automáticos programados
-
-Para no depender de hacerlo a mano, programe el comando (cron o systemd):
+### 3.2. Linux
 
 ```bash
-cd /ruta/a/SGMegaPrintLab/taller_impresoras
+sudo apt update
+sudo apt install -y python3 python3-venv python3-pip git
+
+cd ~/SGMegaPrintLab/taller_impresoras
+chmod +x install.sh
+./install.sh
+
+source venv/bin/activate
+python app.py
+```
+
+Abre **http://127.0.0.1:5000**.
+
+### 3.3. Instalación manual
+
+Desde la raíz del proyecto:
+
+```bash
+cd taller_impresoras
+
+python3 -m venv venv
+source venv/bin/activate          # Windows: venv\Scripts\activate
+
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+
+# Configuración recomendada: .env en la raíz del repositorio
+cp ../.env.example ../.env
+# Edita ../.env y define SECRET_KEY y FLASK_ENV=development
+
+# Esquema primero, datos después
+flask --app app db upgrade
+flask --app app init-db
+
+# Arranque local
+python app.py
+```
+
+> **Orden obligatorio:** `flask db upgrade` crea/actualiza las tablas. `flask init-db` solo inserta datos iniciales y **no crea tablas**. Si ejecutas `init-db` primero, avisará que falta el esquema.
+
+### 3.4. Instalación sin Internet (wheelhouse)
+
+En una máquina con Internet, **con el mismo sistema operativo y versión de Python** que el destino:
+
+```bash
+cd taller_impresoras
+pip download -r requirements.txt -d wheelhouse/
+```
+
+Copia el proyecto completo y la carpeta `wheelhouse/` al equipo destino (USB, red local, etc.). Allí:
+
+```bash
+cd taller_impresoras
+python3 -m venv venv
+source venv/bin/activate          # Windows: venv\Scripts\activate
+pip install --no-index --find-links=wheelhouse -r requirements.txt
+```
+
+Después continúa con `flask --app app db upgrade` y `flask --app app init-db`.
+
+> Los wheels de Linux no sirven en Windows ni en otra versión de Python. Prepara el `wheelhouse` en el mismo tipo de máquina.
+
+---
+
+## 4. Configuración (.env)
+
+La aplicación carga, en este orden:
+
+1. Variables de entorno del sistema (systemd, Gunicorn, Docker, etc.).
+2. `.env` en la raíz del repositorio.
+3. `.env` dentro de `taller_impresoras/`.
+4. Valores por defecto de desarrollo.
+
+Para hosting se recomienda **`.env` en la raíz** (`/opt/SGMegaPrintLab/.env`), que es la ruta que usan las unidades de `deploy/`.
+
+### 4.1. Variables disponibles
+
+| Variable | Ejemplo / defecto | Obligatoria | Descripción |
+|---|---|---|---|
+| `SECRET_KEY` | cadena aleatoria de 64 hex | **Sí en producción** | Firma sesiones, cookies y CSRF. Si falta o es la clave de ejemplo, `production` no arranca. |
+| `FLASK_ENV` | `development` / `production` / `testing` | No | `production` desactiva DEBUG, activa cookies `Secure` y URLs HTTPS. |
+| `FLASK_HOST` | `127.0.0.1` | No | Solo afecta a `python app.py`. Usa `0.0.0.0` únicamente para pruebas explícitas en LAN. |
+| `FLASK_PORT` | `5000` | No | Solo afecta a `python app.py`. Gunicorn usa su propio `--bind`. |
+| `DATABASE_URL` | `sqlite:///taller.db` | No | SQLite relativa a `instance/`. Para ruta absoluta: `sqlite:////opt/.../instance/taller.db` (cuatro barras). |
+| `ADMIN_PASSWORD` | vacío | No | Contraseña inicial de `admin` en `flask init-db`. Si está vacía, se genera una aleatoria y se muestra **una sola vez**. |
+| `TRUST_PROXY` | vacío / `1` | No | Activa `ProxyFix` para leer `X-Forwarded-For/Proto/Host`. **Solo** si hay Nginx/Caddy delante. |
+| `LOG_LEVEL` | `INFO` | No | `DEBUG`, `INFO`, `WARNING`, `ERROR`. |
+| `LOG_TO_FILE` | `1` | No | `1` escribe en archivo rotativo; `0` solo consola. |
+| `LOG_FILE` | `taller_impresoras/logs/app.log` | No | Ruta absoluta o relativa para el log. Rota a 5 MB × 5 archivos. |
+
+> `MAX_CONTENT_LENGTH` está fijado en **32 MB** por solicitud. Si usas Nginx, configura `client_max_body_size 32M` o superior.
+
+### 4.2. Generar la `SECRET_KEY`
+
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Copia el resultado en `.env`:
+
+```env
+SECRET_KEY=pega-aqui-la-cadena-generada
+```
+
+No uses el valor de ejemplo de `.env.example`. No subas `.env` a Git.
+
+### 4.3. Ejemplo de `.env` local
+
+```env
+SECRET_KEY=una-clave-local-larga-y-aleatoria
+FLASK_ENV=development
+FLASK_HOST=127.0.0.1
+FLASK_PORT=5000
+DATABASE_URL=sqlite:///taller.db
+ADMIN_PASSWORD=
+TRUST_PROXY=
+LOG_LEVEL=INFO
+LOG_TO_FILE=1
+```
+
+### 4.4. Ejemplo de `.env` para hosting
+
+```env
+SECRET_KEY=pega-aqui-la-cadena-generada
+FLASK_ENV=production
+DATABASE_URL=sqlite:///taller.db
+ADMIN_PASSWORD=una-clave-inicial-fuerte
+TRUST_PROXY=1
+LOG_LEVEL=INFO
+LOG_TO_FILE=1
+# LOG_FILE=/opt/SGMegaPrintLab/taller_impresoras/logs/app.log
+```
+
+Protege el archivo:
+
+```bash
+chmod 600 /opt/SGMegaPrintLab/.env
+```
+
+### 4.5. Contraseña inicial del administrador
+
+- Si `ADMIN_PASSWORD` tiene valor, `flask init-db` la usa.
+- Si está vacía, genera una aleatoria y la imprime **solo esa vez**.
+- Si el usuario `admin` ya existe, `init-db` no cambia su contraseña.
+- Cambia la contraseña tras el primer acceso: menú lateral → **Cambiar Clave**.
+
+---
+
+## 5. Despliegue local
+
+### 5.1. Un solo PC (modo recomendado para taller pequeño)
+
+Usa `FLASK_ENV=development`, escucha solo en `127.0.0.1` y arranca con:
+
+```bash
+cd taller_impresoras
+source venv/bin/activate          # Windows: venv\Scripts\activate
+python app.py
+```
+
+Abre `http://127.0.0.1:5000`. En este modo la base y los archivos quedan en:
+
+- `taller_impresoras/instance/taller.db`
+- `taller_impresoras/backup/`
+- `taller_impresoras/static/uploads/`
+- `taller_impresoras/logs/app.log`
+
+Para Windows puedes crear un acceso directo a:
+
+```bat
+C:\SGMegaPrintLab\taller_impresoras\venv\Scripts\python.exe app.py
+```
+
+> `python app.py` es el servidor de desarrollo de Flask. Es suficiente para un solo equipo y uso interno, pero **no** para varios usuarios simultáneos ni para exponerlo a Internet.
+
+### 5.2. Varios equipos en la red local (LAN)
+
+La vía segura es montar un pequeño servidor Linux con **Gunicorn + Nginx + HTTPS** y `FLASK_ENV=production`, igual que en la sección 6. Cambia el dominio por la IP o el nombre interno del servidor y usa un certificado válido para esa IP/nombre (puede ser autofirmado e instalado en los equipos clientes).
+
+No se recomienda servir `production` por HTTP: las cookies `Secure` no se enviarán y el login parecerá “no recordar” la sesión.
+
+Si solo necesitas una prueba temporal en la LAN:
+
+```bash
+FLASK_HOST=0.0.0.0 FLASK_ENV=development python app.py
+```
+
+Y restringe el puerto al segmento local en el firewall. No uses esta variante en Internet.
+
+### 5.3. Arranque automático en Linux local
+
+Si el “servidor” es una PC Linux del taller, puedes usar systemd con Gunicorn y Nginx como en la sección 6, aunque no tengas dominio público. Para HTTPS local puedes usar un certificado autofirmado o una CA interna.
+
+---
+
+## 6. Despliegue en hosting/VPS
+
+> **Aclaración:** los hostings compartidos tipo cPanel/PHP **no son adecuados**. Se necesita Python 3.10+, un proceso WSGI persistente y escritura en disco para SQLite. Lo soportado es un **VPS/cloud** con Ubuntu/Debian, o un servidor propio.
+
+### 6.1. Arquitectura
+
+```text
+Internet / LAN
+      │
+      ▼
+   Nginx :443  ── sirve /static/ y hace proxy de la app
+      │
+      ▼
+ Gunicorn 127.0.0.1:8000  (2–3 workers)
+      │
+      ▼
+ Flask (app:create_app)
+      │
+      ├── instance/taller.db      (SQLite)
+      ├── backup/                 (respaldos)
+      ├── static/uploads/         (fotos)
+      └── logs/app.log            (log rotativo)
+```
+
+### 6.2. Preparar el servidor
+
+Ejemplo para Ubuntu 22.04/24.04 o Debian 12:
+
+```bash
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y python3 python3-venv python3-pip nginx git ufw
+
+# Usuario de servicio
+sudo useradd --create-home --shell /bin/bash sgmega
+sudo mkdir -p /opt/SGMegaPrintLab
+sudo chown sgmega:sgmega /opt/SGMegaPrintLab
+```
+
+Firewall:
+
+```bash
+sudo ufw allow OpenSSH
+sudo ufw allow 'Nginx Full'
+sudo ufw enable
+sudo ufw status
+```
+
+No abras el puerto `8000`: Gunicorn debe escuchar solo en `127.0.0.1`.
+
+### 6.3. Subir el código
+
+```bash
+sudo -u sgmega git clone https://github.com/clgil/SGMegaPrintLab.git /opt/SGMegaPrintLab
+```
+
+Si usas un ZIP/USB, descomprime en `/opt/SGMegaPrintLab` y conserva **`migrations/`**, `instance/`, `.env`, `backup/` y `static/uploads/` de la instalación anterior.
+
+La estructura esperada es:
+
+```text
+/opt/SGMegaPrintLab/
+├── .env
+├── deploy/
+└── taller_impresoras/
+    ├── app.py
+    ├── migrations/
+    ├── instance/taller.db
+    ├── backup/
+    └── static/uploads/
+```
+
+### 6.4. Entorno virtual, dependencias y configuración
+
+```bash
+sudo -u sgmega -H bash
+cd /opt/SGMegaPrintLab/taller_impresoras
+
+python3 -m venv venv
+source venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+pip install gunicorn
+
+cd /opt/SGMegaPrintLab
+cp .env.example .env
+nano .env
+chmod 600 .env
+```
+
+Contenido mínimo de `.env`:
+
+```env
+SECRET_KEY=pega-aqui-la-cadena-generada
+FLASK_ENV=production
+DATABASE_URL=sqlite:///taller.db
+ADMIN_PASSWORD=una-clave-inicial-fuerte
+TRUST_PROXY=1
+LOG_LEVEL=INFO
+LOG_TO_FILE=1
+```
+
+### 6.5. Migraciones y datos iniciales
+
+```bash
+cd /opt/SGMegaPrintLab/taller_impresoras
+source venv/bin/activate
+
+flask --app app db upgrade
+flask --app app init-db
+flask --app app db current      # debe mostrar 3c7e9a1b5d24 (head)
+flask --app app db check        # no debe detectar migraciones pendientes
+```
+
+Si `init-db` generó una contraseña aleatoria, guárdala antes de cerrar la terminal.
+
+> **Base legada creada antes de Alembic:** haz un respaldo y, solo si la estructura coincide con el esquema inicial, ejecuta `flask --app app db stamp 112a730df0d5` y después `flask --app app db upgrade`. Nunca uses `db.create_all()`.
+
+### 6.6. Servicio systemd para Gunicorn
+
+El repositorio incluye `deploy/sgmegaprintlab.service`. Cópialo y ajústalo si tu ruta o usuario no son `/opt/SGMegaPrintLab` y `sgmega`:
+
+```bash
+sudo cp deploy/sgmegaprintlab.service /etc/systemd/system/
+```
+
+Contenido de referencia:
+
+```ini
+[Unit]
+Description=SGMegaPrintLab (Flask + Gunicorn)
+After=network.target
+
+[Service]
+User=sgmega
+Group=www-data
+WorkingDirectory=/opt/SGMegaPrintLab/taller_impresoras
+EnvironmentFile=/opt/SGMegaPrintLab/.env
+Environment=FLASK_ENV=production
+ExecStart=/opt/SGMegaPrintLab/taller_impresoras/venv/bin/gunicorn \
+    --workers 2 \
+    --bind 127.0.0.1:8000 \
+    --timeout 120 \
+    --error-logfile - \
+    app:create_app()
+Restart=on-failure
+RestartSec=5
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Notas:
+
+- Usa la **factory** `app:create_app()`, no el objeto global.
+- Con 1 GB de RAM usa `--workers 2`; con 2 GB o más puedes probar `--workers 3`.
+- `--timeout 120` da margen a PDFs, fotos y respaldos.
+- `UMask=0027` hace que las fotos nuevas sean legibles por el grupo `www-data` (Nginx), sin abrirlas a todo el mundo.
+
+Activa el servicio:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now sgmegaprintlab
+sudo systemctl status sgmegaprintlab
+sudo journalctl -u sgmegaprintlab -f
+```
+
+### 6.7. Nginx como proxy inverso
+
+El repositorio incluye `deploy/nginx-sgmegaprintlab.conf`. Cópialo, cambia `server_name` y las rutas, y actívalo:
+
+```bash
+sudo cp deploy/nginx-sgmegaprintlab.conf /etc/nginx/sites-available/sgmegaprintlab
+```
+
+Contenido de referencia:
+
+```nginx
+server {
+    listen 80;
+    server_name taller.example.com;
+
+    client_max_body_size 32M;
+
+    # Archivos estáticos y fotos subidas
+    location /static/ {
+        alias /opt/SGMegaPrintLab/taller_impresoras/static/;
+        expires 7d;
+        add_header Cache-Control "public";
+        access_log off;
+    }
+
+    # Salud para monitores, sin llenar logs
+    location = /healthz {
+        proxy_pass http://127.0.0.1:8000/healthz;
+        access_log off;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+        proxy_redirect off;
+    }
+}
+```
+
+Activa el sitio:
+
+```bash
+sudo ln -s /etc/nginx/sites-available/sgmegaprintlab /etc/nginx/sites-enabled/
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+Prueba interna:
+
+```bash
+curl -i http://127.0.0.1:8000/healthz
+curl -i http://taller.example.com/healthz
+```
+
+### 6.8. HTTPS con Let's Encrypt
+
+```bash
+sudo apt install -y certbot python3-certbot-nginx
+sudo certbot --nginx -d taller.example.com
+```
+
+Certbot configura Nginx y la renovación automática. Comprueba:
+
+```bash
+sudo certbot renew --dry-run
+systemctl list-timers | grep certbot
+```
+
+> Sin HTTPS, `FLASK_ENV=production` no permite un login estable. No uses `production` sobre HTTP.
+
+### 6.9. Permisos correctos
+
+El usuario `sgmega` debe escribir en `instance/`, `backup/` y `logs/`. Nginx (`www-data`) debe leer `static/`.
+
+```bash
+cd /opt/SGMegaPrintLab/taller_impresoras
+
+# Base de datos, respaldos y logs: solo el usuario de la app
+sudo chown -R sgmega:sgmega instance backup logs
+sudo chmod 750 instance logs
+sudo chmod 700 backup
+sudo chmod 640 instance/taller.db
+
+# Estáticos y fotos: lectura para Nginx
+sudo chown -R sgmega:www-data static
+sudo chmod -R u=rwX,g=rX,o= static
+
+# Configuración
+sudo chown sgmega:sgmega /opt/SGMegaPrintLab/.env
+sudo chmod 600 /opt/SGMegaPrintLab/.env
+```
+
+Si aparece `attempting to write a read-only database`, revisa que `instance/` sea escribible por `sgmega`.
+
+### 6.10. Verificación final
+
+```bash
+# Servicio y logs
+sudo systemctl status sgmegaprintlab
+sudo journalctl -u sgmegaprintlab -n 50 --no-pager
+
+# Salud
+curl -sS https://taller.example.com/healthz
+
+# Base y respaldo
+cd /opt/SGMegaPrintLab/taller_impresoras
+venv/bin/flask --app app diagnostico
+venv/bin/flask --app app db current
+venv/bin/flask --app app db check
+```
+
+Abre `https://taller.example.com`, inicia sesión, crea una orden de prueba y genera un respaldo desde el módulo **Respaldo**.
+
+### 6.11. Programar respaldos y alertas
+
+Copia las unidades de `deploy/` y ajusta rutas/usuario si no coinciden con `/opt/SGMegaPrintLab` y `sgmega`:
+
+```bash
+sudo cp deploy/sgmegaprintlab-*.service deploy/sgmegaprintlab-*.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now sgmegaprintlab-backup.timer
+sudo systemctl enable --now sgmegaprintlab-alertas.timer
+```
+
+Comprueba:
+
+```bash
+systemctl list-timers 'sgmegaprintlab-*'
+sudo systemctl start sgmegaprintlab-backup.service
+sudo journalctl -u sgmegaprintlab-backup.service -n 50 --no-pager
+```
+
+Los detalles de instalación, recuperación y cron están en [`deploy/README.md`](deploy/README.md).
+
+Alternativa con cron:
+
+```cron
+# Respaldo diario a las 02:30
+30 2 * * * cd /opt/SGMegaPrintLab/taller_impresoras && venv/bin/flask --app app backup-auto --retener 30 >> /var/log/sgmegaprintlab-backup.log 2>&1
+
+# Alertas diarias a las 07:00
+0 7 * * * cd /opt/SGMegaPrintLab/taller_impresoras && venv/bin/flask --app app alertas >> /var/log/sgmegaprintlab-alertas.log 2>&1
+```
+
+### 6.12. Hosting compartido (cPanel, Plesk, etc.)
+
+No es la vía recomendada. Solo funcionará si el proveedor ofrece:
+
+- Python 3.10+ y un proceso WSGI persistente (Passenger, uWSGI o similar).
+- Disco persistente y escribible para `instance/`, `backup/` y `static/uploads/`.
+- Consola para ejecutar `flask db upgrade` y `flask init-db`.
+
+Configura el punto de entrada WSGI en `app:create_app()`. Evita SQLite sobre almacenamiento de red o sistemas de archivos efímeros. Si el proveedor no garantiza escritura persistente, usa un VPS.
+
+---
+
+## 7. Actualizaciones y migraciones
+
+### 7.1. Antes de actualizar
+
+Haz un respaldo verificado y guarda también una copia de `.env` y de `static/uploads/`:
+
+```bash
+cd /opt/SGMegaPrintLab/taller_impresoras
 venv/bin/flask --app app backup-auto --retener 30
 ```
 
-Crea `taller_auto_backup_*.db` verificados y conserva solo los 30 más
-recientes. Los respaldos manuales no se rotan.
+El comando usa la API de respaldo de SQLite, así que la copia es consistente aunque la aplicación esté atendiendo peticiones.
 
-### Restaurar Respaldo
-
-1. Vaya al módulo **"Respaldo"**
-2. Seleccione **"Restaurar Respaldo"**
-3. Elija el archivo `.db` de respaldo deseado
-4. Confirme la operación (se creará un respaldo automático previo)
-5. Si la restauración no supera la verificación, el sistema recupera
-   automáticamente la base anterior
-6. **Reinicie la aplicación** para descartar conexiones cacheadas
-
-También puede restaurar desde la terminal, útil si la interfaz no está
-disponible:
+### 7.2. Actualizar código y dependencias
 
 ```bash
-cd /ruta/a/SGMegaPrintLab/taller_impresoras
-venv/bin/flask --app app restaurar /ruta/al/respaldo.db --si
-```
+cd /opt/SGMegaPrintLab
+sudo -u sgmega git pull
 
-Valida el archivo, crea un respaldo automático de la base actual, restaura y
-verifica; si algo falla, revierte sola. **Reinicie la aplicación** al terminar.
-
-> ⚡ **Consejo**: Realice respaldos regularmente, especialmente antes de actualizaciones o en zonas con inestabilidad eléctrica frecuente.
-
-### Monitoreo y alertas
-
-- **`GET /healthz`** (público): responde `200` con `{"status": "ok"}` si la
-  base y el disco están bien, o `503` si hay un fallo crítico.
-- **`flask diagnostico`**: revisa base, disco y antigüedad del respaldo.
-- **`flask alertas`**: muestra stock bajo, contratos con visita en los próximos
-  30 días y respaldo vencido; sale con código 1 si hay algo pendiente.
-
-Para programarlos automáticamente, usa las unidades de `deploy/` o el ejemplo
-de cron de [`deploy/README.md`](deploy/README.md).
-
-### Accesibilidad y experiencia
-
-- Enlace **«Saltar al contenido principal»** al navegar con teclado.
-- Foco visible en enlaces, botones y paginación; `aria-current` en la
-  navegación activa.
-- Página de error clara con el código correcto, tanto con sesión como sin ella.
-- Estados vacíos con explicación y acción directa en los listados.
-- Tema inicial según la preferencia del sistema; el botón permite cambiarlo.
-- Los avisos de error y advertencia permanecen hasta que se cierran; solo los
-  informativos se autocierran.
-- Login con autocompletado del navegador y opción «Mostrar contraseña».
-
-### Fotos de recepción y entrega
-
-Cada orden puede llevar fotos del equipo al recibirlo («antes») y al
-entregarlo («después»):
-
-- Se suben desde el alta, la edición o el detalle de la orden.
-- Se valida el contenido real (PNG, JPG, GIF o WebP), no solo la extensión.
-- Límites: 8 MB por foto, 10 por subida y 30 por tipo.
-- Los archivos se guardan en `static/uploads/ordenes/<id>/` con nombres UUID
-  y **no** se versionan en Git.
-- La vista **«Antes / Después»** (`/ordenes/<id>/presentacion`) sirve para
-  imprimir o preparar contenido de redes sociales.
-
-> Las fotos se sirven como archivos estáticos: cualquiera con la URL exacta
-> puede verlas. No las uses para material sensible.
-
----
-
-## 📁 Estructura del Proyecto
-
-```
-workspace/
-├── .env.example              # Plantilla de variables de entorno
-├── .gitignore               # Archivos ignorados por Git
-├── LICENSE                  # Licencia del proyecto
-├── README.md                # Este archivo
-├── SECURITY.md              # Políticas de seguridad
-├── PULL_REQUEST.md          # Guía para contribuciones
-├── DESPLEGAR.md             # Guía completa de instalación y despliegue
-├── INSTRUCCIONES_PRUEBAS_MOVIL.md  # Pruebas de acceso móvil/PWA
-├── deploy/                  # Unidades systemd y cron para respaldos/alertas
-│
-└── taller_impresoras/       # Directorio principal de la aplicación
-    ├── app.py               # Punto de entrada (factory create_app + CLI)
-    ├── models.py            # Modelos de BD, auditoría y helpers de fechas
-    ├── requirements.txt     # Dependencias de Python
-    ├── install.bat          # Script de instalación (Windows)
-    ├── install.sh           # Script de instalación (Linux)
-    ├── migrate.py           # Migración histórica de columnas (legado)
-    ├── migracion_finanzas.py# Migración histórica de gastos/tributos (legado)
-    │
-    ├── config/              # Configuración por entorno
-    │   └── __init__.py      # Development / Production / Testing
-    │
-    ├── services/            # Lógica de negocio y extensiones
-    │   ├── extensions.py    # db, login_manager, migrate (Flask-Migrate)
-    │   ├── dashboard_service.py  # Estadísticas del panel
-    │   ├── backup_service.py     # Copia/verificación/rotación de respaldos
-    │   ├── fotos_service.py      # Fotos de recepción/entrega de órdenes
-    │   ├── health_service.py     # Salud (/healthz) y alertas operativas
-    │   └── pdf_service.py   # Generación de PDFs (fpdf2 + DejaVu Sans)
-    │
-    ├── migrations/          # Migraciones Alembic (esquema de BD versionado)
-    │   └── versions/        # esquema inicial + audit_log
-    │
-    ├── routes/              # Módulos de rutas (blueprints)
-    │   ├── auth.py          # Autenticación, registro, cambio de clave
-    │   ├── clientes.py      # Gestión de clientes
-    │   ├── dispositivos.py  # Gestión de dispositivos
-    │   ├── ordenes.py       # Órdenes de reparación
-    │   ├── inventario.py    # Inventario de piezas
-    │   ├── tecnicos.py      # Gestión de técnicos
-    │   ├── reportes.py      # Reportes, finanzas y exportación CSV/PDF
-    │   ├── backup.py        # Respaldo y restauración
-    │   ├── proveedores.py   # Gestión de proveedores
-    │   ├── contratos.py     # Contratos de mantenimiento
-    │   ├── usuarios.py      # Gestión de usuarios
-    │   ├── auditoria.py     # Bitácora de auditoría (solo admin)
-    │   ├── decorators.py    # Decoradores de roles (@rol_requerido)
-    │   ├── validators.py    # Validadores de datos
-    │   └── ayuda/           # Módulo de ayuda contextual
-    │
-    ├── static/              # Archivos estáticos
-    │   ├── css/             # Hojas de estilo
-    │   ├── js/              # JavaScript del frontend
-    │   ├── fonts/           # Fuentes DejaVu Sans (PDFs Unicode)
-    │   ├── icons/           # Íconos PWA
-    │   ├── uploads/         # Archivos subidos
-    │   ├── manifest.json    # Manifiesto PWA
-    │   └── sw.js            # Service Worker (offline)
-    │
-    ├── templates/           # Plantillas HTML
-    │   ├── base.html        # Layout principal
-    │   ├── dashboard.html   # Panel de control
-    │   ├── login.html       # Inicio de sesión
-    │   ├── error.html       # Páginas de error
-    │   ├── macros.html      # Macros reutilizables
-    │   ├── auth/            # Plantillas de autenticación
-    │   ├── clientes/        # Plantillas de clientes
-    │   ├── dispositivos/    # Plantillas de dispositivos
-    │   ├── ordenes/         # Plantillas de órdenes
-    │   ├── inventario/      # Plantillas de inventario
-    │   ├── tecnicos/        # Plantillas de técnicos
-    │   ├── reportes/        # Plantillas de reportes
-    │   ├── proveedores/     # Plantillas de proveedores
-    │   ├── contratos/       # Plantillas de contratos
-    │   ├── usuarios/        # Plantillas de usuarios
-    │   ├── auditoria/       # Plantillas de auditoría
-    │   ├── backup/          # Plantillas de respaldo
-    │   └── ayuda/           # Plantillas de ayuda
-    │
-    └── instance/            # Base de datos SQLite (auto-generada)
-        └── taller.db
-```
-
-### Comandos CLI disponibles
-
-Ejecutados desde `taller_impresoras/` con el entorno virtual activado:
-
-| Comando | Descripción |
-|---------|-------------|
-| `flask db upgrade` | Aplica el esquema/migraciones de la base de datos (Alembic) |
-| `flask init-db` | Crea los datos iniciales (admin por defecto, configuración tributaria). Ya **no** crea tablas |
-| `flask crear-usuario` | Crea un usuario desde la terminal (útil para restablecer accesos) |
-| `flask purge-audit-log --dias N [--si]` | Purga la bitácora de auditoría más antigua a N días (única vía de borrado) |
-| `flask purge-login-intentos --dias N` | Purga intentos de login antiguos (rate limiting) |
-| `flask backup-auto [--retener N] [--directorio RUTA]` | Crea un respaldo verificado y rota los automáticos |
-| `flask restaurar ARCHIVO [--si]` | Restaura desde un `.db` validado, con respaldo previo y reversión automática |
-| `flask diagnostico [--json]` | Comprueba base, disco y último respaldo (exit 1 si falla) |
-| `flask alertas [--dias-contrato N] [--json]` | Stock bajo, contratos por vencer y respaldo viejo (exit 1 si hay alertas) |
-| `flask fix-dates [--dry-run]` | Convierte fechas históricas en texto a tipos date/datetime nativos |
-
-### Desarrollo y CI
-
-```bash
-pip install -r requirements-dev.txt
-pytest            # suite completa
-ruff check .      # lint (E9/F)
-```
-
-El workflow de GitHub Actions ejecuta `ruff` y `pytest` en cada rama y pull
-request.
-
----
-
-## 🔧 Solución de Problemas Comunes
-
-### La aplicación no inicia
-
-1. Verifique que Python 3.9+ esté instalado:
-   ```bash
-   python --version
-   ```
-2. Asegúrese de que el entorno virtual esté activado
-3. Reinstale las dependencias:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-### Error de base de datos
-
-1. Elimine el archivo `instance/taller.db`
-2. Reinicie la aplicación (se creará automáticamente)
-3. Restaure desde un respaldo si tiene datos importantes
-
-### Puerto ya en uso
-
-El puerto 5000 está siendo utilizado por otra aplicación. Soluciones:
-
-**Opción A**: Cambiar el puerto en `app.py`:
-```python
-app.run(host='127.0.0.1', port=5001, debug=False)
-```
-
-**Opción B**: Liberar el puerto 5000:
-- Windows: `netstat -ano | findstr :5000` y matar el proceso
-- Linux: `sudo lsof -ti:5000 | xargs kill`
-
-### Dependencias no se instalan
-
-Actualice pip e intente nuevamente:
-```bash
-python -m pip install --upgrade pip
+cd taller_impresoras
+source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### WeasyPrint no se instala correctamente (Linux)
+Si el despliegue fue por ZIP, reemplaza el código **sin borrar** `instance/`, `.env`, `backup/` ni `static/uploads/`.
 
-> ℹ️ **Actualización octubre 2026**: WeasyPrint fue **eliminado** del proyecto. La generación de PDFs usa únicamente **fpdf2** (Python puro), por lo que este error **ya no debería ocurrir** y **no se requieren dependencias nativas** (`libpango`, `libharfbuzz`, etc.). Este apartado queda solo como referencia para instalaciones antiguas:
+### 7.3. Aplicar migraciones y reiniciar
 
 ```bash
-# (Obsoleto) Ubuntu/Debian
-sudo apt-get install libpango1.0-dev libharfbuzz-dev libffi-dev
+cd /opt/SGMegaPrintLab/taller_impresoras
+source venv/bin/activate
 
-# (Obsoleto) Fedora
-sudo dnf install pango-devel harfbuzz-devel libffi-devel
+flask --app app db upgrade
+flask --app app init-db          # idempotente; añade datos nuevos si hacen falta
+flask --app app db check
+
+sudo systemctl restart sgmegaprintlab
+sudo systemctl status sgmegaprintlab
 ```
+
+### 7.4. Reglas de oro
+
+- El esquema **solo** se gestiona con `flask db upgrade` (Alembic).
+- **Nunca** uses `db.create_all()` ni crees tablas a mano.
+- **Nunca** borres `instance/taller.db` para “arreglar” un error.
+- Si restauras un respaldo antiguo, vuelve a ejecutar `flask db upgrade`.
+- Si algo falla, detén el servicio, restaura el respaldo y vuelve a la versión anterior del código.
+
+### 7.5. Para desarrolladores
+
+```bash
+flask --app app db migrate -m "descripcion del cambio"
+flask --app app db upgrade
+flask --app app db current
+```
+
+Entrega siempre la carpeta `migrations/` junto con el código.
 
 ---
 
-## 🔐 Seguridad
+## 8. Respaldos y restauración
 
-- ✅ Contraseñas almacenadas con hash seguro de **Werkzeug (scrypt)**
-- ✅ Sesiones protegidas con clave secreta configurable
-- ✅ Protección contra CSRF en formularios
-- ✅ Validación de entrada de datos
-- ✅ Control de acceso basado en roles
-- ✅ Decoradores de permisos por ruta
-- ✅ Rate limiting persistente de login (5 fallos / 15 min por IP+usuario)
-- ✅ Inventario transaccional: todo cambio de stock deja movimiento
-- ✅ Máquina de estados para órdenes (transiciones validadas)
-- ✅ CSP, `X-Frame-Options`, `no-store` en HTML privado y ProxyFix opcional
-- ✅ Subidas de imagen validadas por contenido real (no solo extensión)
-- ✅ Auditoría inmutable de creación, edición y borrado
+### 8.1. Qué respaldar
 
-### Cambio de Contraseña de Administrador
+- `taller_impresoras/instance/taller.db` — base de datos.
+- `taller_impresoras/static/uploads/` — fotos de recepción/entrega.
+- `.env` — configuración y `SECRET_KEY`.
+- `taller_impresoras/backup/` — respaldos internos, si quieres conservarlos.
 
-**Método 1**: Desde la interfaz: inicie sesión → menú lateral → **Cambiar Clave** (ruta `/auth/cambiar_password`).
+### 8.2. Desde la interfaz
 
-**Método 2**: Vía consola de Python (si perdió el acceso):
-```python
+1. Menú lateral → **Respaldo**.
+2. **Crear Respaldo**.
+3. Se genera `taller_backup_YYYYMMDD_HHMMSS.db` en `backup/`.
+4. Se verifica con `PRAGMA integrity_check`.
+5. Copia el archivo a un USB o a otro equipo.
+
+### 8.3. Desde la terminal
+
+```bash
+cd /opt/SGMegaPrintLab/taller_impresoras
+venv/bin/flask --app app backup-auto --retener 30
+```
+
+Crea `taller_auto_backup_*.db` verificados y rota solo los automáticos. Los manuales no se rotan.
+
+### 8.4. Restaurar
+
+Desde la interfaz: **Respaldo → Restaurar Respaldo**. El sistema valida, crea un respaldo de seguridad y revierte si la verificación falla.
+
+Desde consola, con la aplicación detenida:
+
+```bash
+sudo systemctl stop sgmegaprintlab
+
+cd /opt/SGMegaPrintLab/taller_impresoras
+venv/bin/flask --app app restaurar backup/taller_auto_backup_YYYYMMDD_HHMMSS.db --si
+
+sudo systemctl start sgmegaprintlab
+```
+
+Sin `--si`, pide confirmación. **Reinicia siempre** la aplicación después de restaurar.
+
+### 8.5. Frecuencia recomendada
+
+- Respaldo automático diario (systemd o cron).
+- Respaldo manual antes de cada actualización.
+- Copia externa semanal (USB, disco aparte o servidor distinto).
+- Prueba de restauración al menos una vez al mes.
+
+---
+
+## 9. Monitoreo y alertas
+
+- **`GET /healthz`**: público, responde `200` con `"status": "ok"` si la base y el disco están bien, o `503` con `"status": "error"` si hay un fallo crítico. Incluye `checks`, `disco_libre_mb` y `respaldo_dias`, sin datos internos.
+- **`flask --app app diagnostico`**: base, disco y antigüedad del respaldo.
+- **`flask --app app alertas`**: stock bajo, contratos próximos y respaldo vencido; sale con código 1 si hay algo pendiente.
+- **Logs**: consola y `taller_impresoras/logs/app.log` (rotación 5 MB × 5).
+- **Systemd**: `journalctl -u sgmegaprintlab -f`.
+- **Nginx**: `/var/log/nginx/access.log` y `/var/log/nginx/error.log`.
+
+Un monitor externo puede consultar `/healthz` cada minuto. La app no registra esas peticiones para no inundar el log.
+
+---
+
+## 10. Seguridad
+
+Checklist mínimo para producción:
+
+- [ ] `SECRET_KEY` aleatoria, larga y distinta de la de ejemplo.
+- [ ] `.env` con permisos `600` y fuera de Git.
+- [ ] `FLASK_ENV=production`.
+- [ ] HTTPS obligatorio (Let's Encrypt o certificado interno).
+- [ ] `TRUST_PROXY=1` **solo** detrás de Nginx/Caddy.
+- [ ] Gunicorn escuchando en `127.0.0.1`, nunca en `0.0.0.0` público.
+- [ ] Firewall: solo SSH, HTTP y HTTPS.
+- [ ] Contraseña de `admin` cambiada tras el primer acceso.
+- [ ] Respaldos fuera del servidor y con acceso restringido.
+- [ ] `instance/`, `backup/` y `.env` sin lectura pública.
+- [ ] `static/uploads/` es público por URL: no subir material sensible.
+- [ ] Revisar `journalctl` y los logs tras cada actualización.
+- [ ] Rotar `SECRET_KEY` y contraseñas si alguna vez estuvieron expuestas.
+
+La aplicación incluye CSRF global, CSP con nonce, `X-Frame-Options`, `no-store` en HTML privado, rate limiting de login, validación de subidas por magic bytes, auditoría y máquina de estados. Los detalles están en [`SECURITY.md`](SECURITY.md).
+
+### 10.1. Si sospechas que un secreto se filtró
+
+1. Genera una nueva `SECRET_KEY`.
+2. Cambia la contraseña de `admin` y de cualquier usuario afectado.
+3. Reinicia la aplicación (las sesiones anteriores quedan invalidadas).
+4. Revisa `audit_log`, logs y accesos recientes.
+5. Si el repositorio fue público, rota también credenciales de correo, Telegram, bases externas o túneles.
+
+---
+
+## 11. Solución de problemas
+
+| Síntoma | Causa probable | Solución |
+|---|---|---|
+| `RuntimeError: SECRET_KEY no configurada o demasiado débil` | `.env` ausente, vacío o con clave de ejemplo | Genera una clave, ponla en `.env` y verifica que la app la lea. |
+| `La base de datos aún no tiene esquema` | Ejecutaste `init-db` antes de migrar | `flask --app app db upgrade` y luego `flask --app app init-db`. |
+| `attempting to write a read-only database` | Permisos de `instance/` | `chown -R sgmega:sgmega instance` y `chmod 750 instance`. |
+| Login que “no recuerda” la sesión | `production` sobre HTTP o proxy mal configurado | Usa HTTPS, `TRUST_PROXY=1` y `X-Forwarded-Proto`. |
+| `502 Bad Gateway` | Gunicorn caído o socket incorrecto | `systemctl status sgmegaprintlab`, `journalctl -u sgmegaprintlab`, revisa `--bind`. |
+| `413 Request Entity Too Large` | Nginx limita el cuerpo | `client_max_body_size 32M` y recarga Nginx. |
+| `/static/...` da 404 | Ruta del `alias` o permisos | Revisa la ruta y que `www-data` pueda leer `static/`. |
+| `flask: command not found` | Venv no activado | Usa `venv/bin/flask` o activa el entorno. |
+| `Could not locate a migrations folder` | Comando ejecutado desde la raíz | `cd taller_impresoras` antes de `flask --app app ...`. |
+| `database is locked` | Demasiados workers o transacción larga | Reduce workers, evita NFS/SMB y revisa procesos. |
+| `no such table` | Migraciones pendientes o BD incorrecta | `flask --app app db upgrade`; verifica `DATABASE_URL`. |
+| `Permission denied` al subir fotos o respaldar | Dueño/permisos de `static/uploads` o `backup` | Ajusta `chown`/`chmod` como en 6.9. |
+| Puerto 5000 ocupado | Otra app lo usa | Cambia `FLASK_PORT` o el `--bind` de Gunicorn. |
+| `CSRF token missing` | Cookies bloqueadas o HTTPS/proxy mal configurado | Revisa HTTPS, `TRUST_PROXY`, cookies y reloj del servidor. |
+| PDF o CSV con error 500 | Fuente, permisos o datos | Revisa `journalctl` y `logs/app.log`; no borres la BD. |
+| Perdiste la contraseña de admin | — | `flask --app app crear-usuario ...` o restablece con un script en consola. |
+| `flask db upgrade` falla en BD antigua | BD legada sin `alembic_version` | Respalda y usa `flask --app app db stamp 112a730df0d5` solo si corresponde. |
+
+### 11.1. Restablecer la contraseña de admin
+
+```bash
+cd /opt/SGMegaPrintLab/taller_impresoras
+source venv/bin/activate
+flask --app app crear-usuario --nombre "Admin" --usuario admin2 --rol administrador
+```
+
+O desde Python:
+
+```bash
+venv/bin/python - <<'PY'
 from app import create_app
 from services.extensions import db
 from models import Usuario
@@ -539,66 +830,168 @@ from models import Usuario
 app = create_app()
 with app.app_context():
     user = Usuario.query.filter_by(usuario='admin').first()
-    user.set_password('NuevaContraseña')   # aplica hash automáticamente
+    user.set_password('NuevaClaveFuerte123')
     db.session.commit()
-    print("Contraseña actualizada exitosamente")
+    print('Contraseña actualizada')
+PY
 ```
 
-**Método 3**: Cree un usuario administrativo nuevo desde la terminal:
+---
+
+## 12. Comandos de referencia
+
+Ejecutar desde `taller_impresoras/` con el venv activado (o usando `venv/bin/flask`).
+
+### 12.1. Instalación y base de datos
+
+| Comando | Uso |
+|---|---|
+| `flask --app app db upgrade` | Aplica migraciones pendientes. |
+| `flask --app app db current` | Muestra la revisión actual (cabeza: `3c7e9a1b5d24`). |
+| `flask --app app db check` | Comprueba si faltan migraciones. |
+| `flask --app app db history` | Historial de revisiones. |
+| `flask --app app db stamp 112a730df0d5` | Adopta una BD legada concreta (con respaldo previo). |
+| `flask --app app db migrate -m "cambio"` | Genera una migración (solo desarrollo). |
+| `flask --app app init-db` | Crea admin, configuración y técnico inicial. No crea tablas. |
+| `flask --app app crear-usuario --nombre N --usuario U --rol R` | Crea un usuario desde consola. |
+
+### 12.2. Arranque
+
+| Comando | Uso |
+|---|---|
+| `python app.py` | Servidor local de desarrollo en `127.0.0.1:5000`. |
+| `flask --app app run` | Alternativa de desarrollo. |
+| `venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8000 --timeout 120 app:create_app()` | Producción Linux. |
+| `waitress-serve --listen=0.0.0.0:8000 --call app:create_app` | Opcional en Windows (requiere `pip install waitress`). |
+| `sudo systemctl restart sgmegaprintlab` | Reinicia el servicio. |
+
+### 12.3. Respaldos y mantenimiento
+
+| Comando | Uso |
+|---|---|
+| `flask --app app backup-auto --retener 30` | Respaldo verificado + rotación. |
+| `flask --app app restaurar ARCHIVO --si` | Restaura con respaldo previo y reversión. |
+| `flask --app app diagnostico` | Salud de base, disco y respaldo. |
+| `flask --app app alertas` | Stock, contratos y respaldo vencido. |
+| `flask --app app purge-audit-log --dias 365 --si` | Purga auditoría antigua. |
+| `flask --app app purge-login-intentos --dias 2` | Purga intentos de login antiguos. |
+| `flask --app app fix-dates --dry-run` | Revisa fechas históricas sin cambiarlas. |
+
+### 12.4. Desarrollo
+
+| Comando | Uso |
+|---|---|
+| `pip install -r requirements-dev.txt` | Dependencias de desarrollo. |
+| `pytest` | Suite completa. |
+| `ruff check .` | Lint. |
+| `git diff --check` | Espacios finales y errores de diff. |
+
+---
+
+## 13. Estructura del proyecto
+
+```text
+SGMegaPrintLab/
+├── .env.example                 # Plantilla de configuración
+├── .gitignore
+├── README.md                    # Esta guía
+├── SECURITY.md                  # Políticas y changelog de seguridad
+├── CONTINUACION.md              # Traspaso y plan de fases
+├── DESPLEGAR.md                 # Guía histórica (usar README)
+├── deploy/                      # Servicio, Nginx, timers y cron
+│   ├── README.md
+│   ├── sgmegaprintlab.service
+│   ├── nginx-sgmegaprintlab.conf
+│   ├── sgmegaprintlab-backup.service
+│   ├── sgmegaprintlab-backup.timer
+│   ├── sgmegaprintlab-alertas.service
+│   └── sgmegaprintlab-alertas.timer
+└── taller_impresoras/
+    ├── app.py                   # Factory create_app + CLI
+    ├── models.py                # Modelos, auditoría y fechas
+    ├── requirements.txt
+    ├── requirements-dev.txt
+    ├── install.sh / install.bat
+    ├── config/                  # Development / Production / Testing
+    ├── services/                # Backups, salud, fotos, PDF, dashboard
+    ├── migrations/              # Alembic (esquema versionado)
+    ├── routes/                  # Blueprints por módulo
+    ├── static/                  # CSS, JS, fuentes, iconos, uploads
+    ├── templates/               # Jinja2
+    ├── tests/                   # Suite pytest
+    ├── instance/                # SQLite (no versionado)
+    ├── backup/                  # Respaldos (no versionado)
+    └── logs/                    # app.log rotativo (no versionado)
+```
+
+Archivos que **nunca** deben subirse a Git: `.env`, `instance/`, `backup/`, `logs/`, `static/uploads/` y las transcripciones de sesión.
+
+---
+
+## 14. Módulos y características
+
+| Característica | Descripción |
+|---|---|
+| 🌐 **100 % offline** | No requiere Internet para operar. |
+| 💾 **Bajos recursos** | Funciona en equipos con 1–4 GB de RAM. |
+| 🗄️ **SQLite** | Base portable; respaldar = copiar un archivo. |
+| 🔐 **Seguridad** | CSRF, CSP con nonce, rate limiting, sesiones protegidas y auditoría. |
+| 💰 **CUP** | Precios y reportes en pesos cubanos. |
+| 📊 **CSV/PDF** | Exportaciones y recibos con `fpdf2`. |
+| 📱 **PWA** | Instalable en móviles; Service Worker para interfaz offline. |
+| 🧾 **Auditoría** | Registro de altas, ediciones y bajas; purga solo por CLI. |
+
+Módulos principales:
+
+- **Panel**: órdenes activas, stock bajo, ingresos, gráficos y alertas.
+- **Órdenes**: numeración automática, estados, técnicos, piezas, garantías y reingresos.
+- **Clientes y dispositivos**: historial, clasificación y búsqueda.
+- **Inventario**: stock, mínimos, movimientos, categorías y proveedores.
+- **Técnicos**: asignación, carga y costo por hora.
+- **Reportes**: ingresos, órdenes, piezas, clientes, gastos y tributos.
+- **Contratos**: frecuencias, próximas visitas y registro de mantenimientos.
+- **Usuarios**: roles administrador, técnico, proveedor y cliente.
+- **Respaldo**: creación, verificación, restauración y rotación.
+- **Auditoría**: bitácora inmutable desde la interfaz.
+- **Fotos**: recepción/entrega, vista “antes/después”, validación por magic bytes.
+- **Ayuda contextual**: documentación integrada por módulo.
+- **PWA**: manifest, Service Worker e interfaz responsive.
+
+---
+
+## 15. Desarrollo y CI
+
 ```bash
-flask crear-usuario --nombre "Admin" --usuario admin2 --rol administrador
+cd taller_impresoras
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements-dev.txt
+
+pytest
+ruff check .
 ```
 
----
+El workflow de GitHub Actions ejecuta `ruff` y `pytest` en Python 3.10 y 3.11 para cada rama y pull request.
 
-## 📝 Dependencias Principales
+Para cambios de esquema:
 
-| Paquete | Versión | Propósito |
-|---------|---------|-----------|
-| Flask | 3.0.0 | Framework web |
-| Flask-SQLAlchemy | 3.1.1 | ORM de base de datos |
-| Flask-Migrate | 4.1.0 | Migraciones de esquema (comandos `flask db`) |
-| alembic | 1.16.5 | Motor de migraciones subyacente |
-| Mako | 1.3.10 | Plantillas de Alembic |
-| Flask-Login | 0.6.3 | Gestión de sesiones |
-| Flask-WTF | 1.2.2 | Protección CSRF de formularios |
-| Werkzeug | 3.0.1 | Utilidades web y hash de contraseñas |
-| python-dotenv | 1.0.0 | Variables de entorno |
-| fpdf2 | 2.8.7 | Generación de PDFs (única librería de PDF del proyecto) |
+```bash
+flask --app app db migrate -m "descripcion del cambio"
+flask --app app db upgrade
+```
 
-> ℹ️ **Nota (octubre 2026)**: `reportlab` y `WeasyPrint` fueron **eliminados** de las dependencias. Toda la generación de PDFs (recibos de órdenes y reportes) se centralizó en `services/pdf_service.py` usando exclusivamente **fpdf2** (Python puro, sin dependencias nativas del sistema).
+No edites migraciones ya aplicadas en producción. Crea una nueva revisión.
 
 ---
 
-## 📞 Soporte y Mantenimiento
-
-Este sistema es **autocontenido** y está diseñado para operar sin soporte externo. El código fuente está completamente comentado en español para facilitar modificaciones o ampliaciones por parte del personal técnico del taller.
-
-### Para Personal Técnico
-
-- Revise los archivos en `routes/` para entender la lógica de cada módulo
-- Los modelos de datos están definidos en `models.py`
-- Las plantillas HTML utilizan Jinja2 como motor de renderizado
-- Consulte la documentación adicional en `taller_impresoras/README.md`
-
----
-
-## 📄 Licencia
+## 16. Licencia
 
 Sistema desarrollado para **uso interno** de talleres independientes en Cuba.
 
 ---
 
-## 🙏 Créditos
-
-Desarrollado adaptándose a la realidad cubana - 2026
-
----
-
 <div align="center">
 
-**¿Necesitas ayuda?** Consulta la documentación interna en `taller_impresoras/README.md` o revisa los comentarios en el código fuente.
-
-⌨️ Hecho con ❤️ para los talleres cubanos
+**Hecho con ❤️ para los talleres cubanos · 2026**
 
 </div>
