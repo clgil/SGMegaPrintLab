@@ -31,6 +31,9 @@ taller_impresoras/server.log
 taller_impresoras/static/uploads/*
 !taller_impresoras/static/uploads/.gitkeep
 
+# Transcripciones de sesiones de asistentes (no forman parte del código)
+/session-*.md
+
 # Sistema operativo / editor
 .DS_Store
 Thumbs.db
