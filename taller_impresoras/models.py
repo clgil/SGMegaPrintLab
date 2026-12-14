@@ -357,6 +357,9 @@ class Orden(db.Model):
     # Relaciones
     piezas_usadas = db.relationship('OrdenPieza', backref='orden', lazy=True, cascade='all, delete-orphan')
     notas = db.relationship('OrdenNota', backref='orden', lazy=True, order_by='OrdenNota.fecha_hora.desc()', cascade='all, delete-orphan')
+    fotos = db.relationship('OrdenFoto', back_populates='orden', lazy=True,
+                            order_by='OrdenFoto.fecha_subida',
+                            cascade='all, delete-orphan')
     orden_original = db.relationship('Orden', remote_side=[id], backref='reingresos')
     
     def __repr__(self):
@@ -403,6 +406,16 @@ class Orden(db.Model):
             self.fecha_fin_garantia = _add_months(datetime(ref.year, ref.month, ref.day),
                                                   self.garantia_meses).date()
 
+    @property
+    def fotos_recepcion(self):
+        """Fotos del estado en que se recibió el equipo (el «antes»)."""
+        return [foto for foto in self.fotos if foto.tipo == 'recepcion']
+
+    @property
+    def fotos_entrega(self):
+        """Fotos del estado final al entregar el equipo (el «después»)."""
+        return [foto for foto in self.fotos if foto.tipo == 'entrega']
+
 
 class OrdenPieza(db.Model):
     """Tabla intermedia: piezas usadas en una orden"""
@@ -421,6 +434,42 @@ class OrdenPieza(db.Model):
     
     def __repr__(self):
         return f'<OrdenPieza Orden:{self.orden_id} Pieza:{self.pieza_id}>'
+
+
+class OrdenFoto(db.Model):
+    """Fotos del equipo asociadas a una orden (recepción y entrega).
+
+    Permiten documentar el «antes» (cómo llega el equipo) y el «después»
+    (cómo se entrega) para historial interno y contenido de redes sociales.
+    El archivo se guarda en ``static/uploads/ordenes/<orden_id>/`` y aquí
+    solo se conserva la ruta relativa a ``static/``.
+    """
+    __tablename__ = 'orden_fotos'
+
+    TIPOS_VALIDOS = ('recepcion', 'entrega')
+
+    id = db.Column(db.Integer, primary_key=True)
+    orden_id = db.Column(db.Integer, db.ForeignKey('ordenes.id'),
+                         nullable=False, index=True)
+    tipo = db.Column(db.Text, nullable=False, default='recepcion')
+    nombre_archivo = db.Column(db.Text, nullable=False)
+    descripcion = db.Column(db.Text)
+    fecha_subida = db.Column(db.DateTime, nullable=False, default=datetime.now)
+    usuario_id = db.Column(db.Integer, db.ForeignKey('usuarios.id'))
+
+    orden = db.relationship('Orden', back_populates='fotos')
+    usuario = db.relationship('Usuario')
+
+    @property
+    def es_recepcion(self):
+        return self.tipo == 'recepcion'
+
+    @property
+    def es_entrega(self):
+        return self.tipo == 'entrega'
+
+    def __repr__(self):
+        return f'<OrdenFoto Orden:{self.orden_id} tipo:{self.tipo}>'
 
 
 class MovimientoInventario(db.Model):

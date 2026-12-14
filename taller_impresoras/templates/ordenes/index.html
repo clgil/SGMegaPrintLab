@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import empty_state %}
+{% from "macros.html" import empty_state, estado_badge %}
 
 {% block title %}Órdenes - Taller de Impresoras{% endblock %}
 
@@ -63,23 +63,7 @@
                             <td class="d-none d-md-table-cell">{{ orden.fecha_entrada }}</td>
                             <td>{{ orden.cliente.nombre if orden.cliente else '-' }}</td>
                             <td>{{ orden.dispositivo.marca + ' ' + orden.dispositivo.modelo if orden.dispositivo and orden.dispositivo.modelo else (orden.dispositivo.marca if orden.dispositivo else '-') }}</td>
-                            <td>
-                                {% if orden.estado == 'Recibido' %}
-                                    <span class="badge bg-secondary">{{ orden.estado }}</span>
-                                {% elif orden.estado == 'En diagnostico' %}
-                                    <span class="badge bg-info">{{ orden.estado }}</span>
-                                {% elif orden.estado == 'Esperando piezas' %}
-                                    <span class="badge bg-warning">{{ orden.estado }}</span>
-                                {% elif orden.estado == 'En reparacion' %}
-                                    <span class="badge bg-primary">{{ orden.estado }}</span>
-                                {% elif orden.estado == 'Listo para entregar' %}
-                                    <span class="badge bg-success">{{ orden.estado }}</span>
-                                {% elif orden.estado == 'Entregado' %}
-                                    <span class="badge bg-success">{{ orden.estado }}</span>
-                                {% elif orden.estado == 'Cancelado' %}
-                                    <span class="badge bg-danger">{{ orden.estado }}</span>
-                                {% endif %}
-                            </td>
+                            <td>{{ estado_badge(orden.estado) }}</td>
                             <td class="d-none d-lg-table-cell">{{ orden.tecnico.nombre if orden.tecnico else '-' }}</td>
                             <td>
                                 <a href="{{ url_for('ordenes.ver', id=orden.id) }}" class="btn btn-sm btn-outline-primary">👁️ Ver</a>

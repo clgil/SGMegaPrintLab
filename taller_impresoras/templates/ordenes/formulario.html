@@ -7,19 +7,19 @@
     <div class="row mb-4">
         <div class="col-12">
             <div class="d-flex justify-content-between align-items-center">
-                <h2><i class="fas fa-file-medical"></i> {{ accion }} Orden de Reparación</h2>
+                <h2><i class="bi bi-file-medical"></i> {{ accion }} Orden de Reparación</h2>
                 <a href="{{ url_for('ordenes.index') }}" class="btn btn-secondary">
-                    <i class="fas fa-arrow-left"></i> Volver al listado
+                    <i class="bi bi-arrow-left"></i> Volver al listado
                 </a>
             </div>
         </div>
     </div>
 
-    <form method="POST" action="{% if orden %}{{ url_for('ordenes.editar', id=orden.id) }}{% else %}{{ url_for('ordenes.nuevo') }}{% endif %}">
+    <form method="POST" enctype="multipart/form-data" action="{% if orden %}{{ url_for('ordenes.editar', id=orden.id) }}{% else %}{{ url_for('ordenes.nuevo') }}{% endif %}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="card mb-4">
             <div class="card-header bg-primary text-white">
-                <h5 class="mb-0"><i class="fas fa-user"></i> Información del Cliente</h5>
+                <h5 class="mb-0"><i class="bi bi-person"></i> Información del Cliente</h5>
             </div>
             <div class="card-body">
                 <div class="row">
@@ -50,7 +50,7 @@
 
         <div class="card mb-4">
             <div class="card-header bg-success text-white">
-                <h5 class="mb-0"><i class="fas fa-tools"></i> Detalles de la Reparación</h5>
+                <h5 class="mb-0"><i class="bi bi-tools"></i> Detalles de la Reparación</h5>
             </div>
             <div class="card-body">
                 <div class="row">
@@ -94,24 +94,43 @@
             </div>
         </div>
 
+        <div class="card mb-4">
+            <div class="card-header bg-dark text-white">
+                <h5 class="mb-0"><i class="bi bi-camera"></i> Fotos de recepción (antes)</h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-3">
+                    Adjunta fotos de cómo se recibe el equipo: estado general, golpes,
+                    etiquetas, accesorios incluidos. Sirven de historial y para preparar
+                    contenido de «antes y después» en redes sociales.
+                </p>
+                <label class="form-label" for="fotos_recepcion">Fotos del equipo al recibirlo</label>
+                <input type="file" class="form-control" id="fotos_recepcion"
+                       name="fotos_recepcion" accept="image/png,image/jpeg,image/gif,image/webp"
+                       multiple data-preview-fotos="preview-fotos-recepcion">
+                <small class="text-muted">Hasta 10 fotos por envío (PNG, JPG, GIF o WebP; máx. 8 MB por foto y 32 MB por envío).</small>
+                <div class="fotos-grid mt-3" id="preview-fotos-recepcion"></div>
+            </div>
+        </div>
+
         {% if orden %}
         <div class="card mb-4">
             <div class="card-header bg-info text-white">
-                <h5 class="mb-0"><i class="fas fa-cogs"></i> Piezas Utilizadas</h5>
+                <h5 class="mb-0"><i class="bi bi-gear"></i> Piezas Utilizadas</h5>
             </div>
             <div class="card-body">
                 <div id="lista-piezas">
                     <!-- Se llena dinámicamente con JS -->
                 </div>
                 <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="btn-agregar-pieza">
-                    <i class="fas fa-plus"></i> Agregar Pieza
+                    <i class="bi bi-plus-lg"></i> Agregar Pieza
                 </button>
             </div>
         </div>
 
         <div class="card mb-4">
             <div class="card-header bg-warning">
-                <h5 class="mb-0"><i class="fas fa-history"></i> Historial de Estados</h5>
+                <h5 class="mb-0"><i class="bi bi-clock-history"></i> Historial de Estados</h5>
             </div>
             <div class="card-body">
                 <div class="table-responsive">
@@ -153,7 +172,7 @@
                         </div>
                     </div>
                     <div class="col-md-2 d-flex align-items-end">
-                        <button type="submit" name="accion" value="cambiar_estado" class="btn btn-warning btn-block">
+                        <button type="submit" name="accion" value="cambiar_estado" class="btn btn-warning w-100">
                             Actualizar Estado
                         </button>
                     </div>
@@ -164,10 +183,10 @@
 
         <div class="form-group">
             <button type="submit" class="btn btn-primary btn-lg">
-                <i class="fas fa-save"></i> {{ accion }} Orden
+                <i class="bi bi-save"></i> {{ accion }} Orden
             </button>
             <a href="{{ url_for('ordenes.index') }}" class="btn btn-secondary btn-lg">
-                <i class="fas fa-times"></i> Cancelar
+                <i class="bi bi-x-lg"></i> Cancelar
             </a>
         </div>
     </form>
@@ -244,11 +263,11 @@ function cargarPiezas() {
                     <td>${pieza.cantidad}</td>
                     <td>$${pieza.costo_unitario.toFixed(2)}</td>
                     <td>$${total.toFixed(2)}</td>
-                    <td><button type="button" class="btn btn-sm btn-danger" data-eliminar-pieza="${pieza.id}"><i class="fas fa-trash"></i></button></td>
+                    <td><button type="button" class="btn btn-sm btn-danger" data-eliminar-pieza="${pieza.id}"><i class="bi bi-trash"></i></button></td>
                 </tr>`;
             });
             
-            html += `</tbody><tfoot><tr><td colspan="3" class="text-right"><strong>Total:</strong></td><td colspan="2"><strong>$${totalGeneral.toFixed(2)}</strong></td></tr></tfoot></table>`;
+            html += `</tbody><tfoot><tr><td colspan="3" class="text-end"><strong>Total:</strong></td><td colspan="2"><strong>$${totalGeneral.toFixed(2)}</strong></td></tr></tfoot></table>`;
             container.innerHTML = html;
         });
 }

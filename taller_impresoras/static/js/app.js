@@ -41,6 +41,17 @@ document.addEventListener('DOMContentLoaded', function() {
                 'title', oscuro ? 'Activar tema claro' : 'Activar tema oscuro');
         }
 
+        // Mantener el color de la barra del navegador/PWA y el esquema nativo
+        // (controles de formulario, barras de desplazamiento) en sintonía.
+        const metaTema = document.querySelector('meta[name="theme-color"]');
+        if (metaTema) metaTema.setAttribute('content', oscuro ? '#0f172a' : '#2563eb');
+        document.documentElement.style.colorScheme = oscuro ? 'dark' : 'light';
+
+        // Permite que gráficos y otros componentes se re-rendericen al cambiar.
+        document.dispatchEvent(new CustomEvent('themechange', {
+            detail: { theme: oscuro ? 'dark' : 'light' }
+        }));
+
         if (persistir !== false) localStorage.setItem('theme', theme);
     }
 
@@ -94,6 +105,51 @@ document.addEventListener('DOMContentLoaded', function() {
             if (!input) return;
             input.type = control.checked ? 'text' : 'password';
         });
+    });
+
+    // Vista previa de fotos antes de subirlas (recepción/entrega).
+    document.querySelectorAll('[data-preview-fotos]').forEach(function(input) {
+        const contenedor = document.getElementById(input.getAttribute('data-preview-fotos'));
+        if (!contenedor) return;
+        let urls = [];
+
+        function limpiar() {
+            urls.forEach(function(url) { URL.revokeObjectURL(url); });
+            urls = [];
+            contenedor.replaceChildren();
+        }
+
+        input.addEventListener('change', function() {
+            limpiar();
+            const archivos = Array.from(input.files || []).filter(function(archivo) {
+                return archivo.type && archivo.type.indexOf('image/') === 0;
+            });
+            if (!archivos.length) return;
+
+            archivos.forEach(function(archivo) {
+                const url = URL.createObjectURL(archivo);
+                urls.push(url);
+
+                const figura = document.createElement('figure');
+                figura.className = 'foto-item';
+
+                const imagen = document.createElement('img');
+                imagen.src = url;
+                imagen.alt = 'Vista previa: ' + archivo.name;
+                imagen.loading = 'lazy';
+
+                const pie = document.createElement('figcaption');
+                pie.className = 'foto-tipo';
+                pie.textContent = 'Por subir';
+
+                figura.appendChild(imagen);
+                figura.appendChild(pie);
+                contenedor.appendChild(figura);
+            });
+        });
+
+        // Liberar memoria si se abandona la página con la selección cargada.
+        window.addEventListener('pagehide', limpiar);
     });
 
     // Confirmación para eliminaciones

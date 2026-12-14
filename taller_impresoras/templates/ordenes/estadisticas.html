@@ -21,14 +21,14 @@
                     {% if ordenes_por_estado %}
                     <div class="table-responsive">
                         <table class="table table-hover mb-0">
-                            <thead class="table-light">
+                            <thead>
                                 <tr><th>Estado</th><th class="text-end">Cantidad</th></tr>
                             </thead>
                             <tbody>
                                 {% for estado, cantidad in ordenes_por_estado %}
                                 <tr>
                                     <td>{{ estado }}</td>
-                                    <td class="text-end"><span class="badge bg-primary">{{ cantidad }}</span></td>
+                                    <td class="text-end"><span class="badge badge-primary">{{ cantidad }}</span></td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -50,7 +50,7 @@
                     {% if ordenes_por_tecnico %}
                     <div class="table-responsive">
                         <table class="table table-hover mb-0">
-                            <thead class="table-light">
+                            <thead>
                                 <tr><th>Técnico</th><th class="text-end">Órdenes</th></tr>
                             </thead>
                             <tbody>

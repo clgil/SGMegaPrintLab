@@ -21,9 +21,9 @@
                     <p><strong>Teléfono:</strong> {{ proveedor.telefono or 'N/A' }}</p>
                     <p><strong>Tipo:</strong> 
                         {% if proveedor.tipo == 'formal' %}
-                            <span class="badge bg-success">Formal</span>
+                            <span class="badge badge-success">Formal</span>
                         {% else %}
-                            <span class="badge bg-secondary">Informal</span>
+                            <span class="badge badge-secondary">Informal</span>
                         {% endif %}
                     </p>
                     <p><strong>Activo:</strong> {{ 'Sí' if proveedor.activo else 'No' }}</p>

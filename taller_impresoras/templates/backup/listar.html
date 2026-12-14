@@ -22,13 +22,13 @@
     <div class="card shadow-sm">
         <div class="card-header">
             <i class="bi bi-hdd-stack me-1"></i> Archivos de respaldo
-            <span class="badge bg-secondary ms-2">{{ backups|length }}</span>
+            <span class="badge badge-secondary ms-2">{{ backups|length }}</span>
         </div>
         <div class="card-body p-0">
             {% if backups %}
             <div class="table-responsive">
                 <table class="table table-hover mb-0 align-middle">
-                    <thead class="table-light">
+                    <thead>
                         <tr>
                             <th>Archivo</th>
                             <th>Fecha</th>

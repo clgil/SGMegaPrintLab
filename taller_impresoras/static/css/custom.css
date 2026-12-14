@@ -1444,22 +1444,22 @@ body.dark-mode .table tbody tr.table-success {
 
 .badge-success {
     background-color: var(--success-light);
-    color: var(--success);
+    color: #065F46;
 }
 
 .badge-warning {
     background-color: var(--warning-light);
-    color: var(--warning);
+    color: #92400E;
 }
 
 .badge-danger {
     background-color: var(--danger-light);
-    color: var(--danger);
+    color: #991B1B;
 }
 
 .badge-info {
     background-color: var(--info-light);
-    color: var(--info);
+    color: #0E7490;
 }
 
 .badge-neutral {
@@ -2116,8 +2116,11 @@ mark.cp-highlight {
    .text-white/.text-dark son excepciones legítimas: replican exactamente lo
    que Bootstrap impone con !important (color fijo), por lo que conservan la
    bandera para no perder la batalla de especificidad contra bootstrap.min.css. */
-.text-muted { color: var(--text-muted); }
-.text-secondary { color: var(--text-secondary); }
+/* Bootstrap define .text-muted/.text-secondary con !important y su propio
+   token (--bs-secondary-color, oscuro fijo). Sin este !important el texto
+   secundario quedaba casi invisible sobre las tarjetas del modo oscuro. */
+.text-muted { color: var(--text-muted) !important; }
+.text-secondary { color: var(--text-secondary) !important; }
 .text-white { color: #ffffff !important; }
 .text-dark { color: var(--gray-900) !important; }
 
@@ -2835,4 +2838,577 @@ body:not(.dark-mode) ::-webkit-scrollbar-thumb:hover {
         gap: var(--space-2);
         padding: var(--space-3);
     }
+}
+
+/* ============================================================
+   COMPATIBILIDAD DE COMPONENTES BOOTSTRAP (CLARO/OSCURO)
+   ------------------------------------------------------------
+   Bootstrap 5 se sirve sin data-bs-theme="dark"; el tema se activa
+   con body.dark-mode. Los componentes que no usaban nuestras
+   variables (paginación, alertas, formularios, menús, etc.) se
+   tematizan aquí para evitar bloques blancos o texto ilegible.
+   Se usan variables del token system, sin duplicar colores fijos.
+   ============================================================ */
+
+/* ---------- Paginación ---------- */
+.pagination {
+    gap: 0.25rem;
+}
+
+.page-link {
+    color: var(--text-secondary);
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm) !important;
+    padding: 0.45rem 0.75rem;
+    transition: all var(--transition-base);
+}
+
+.page-link:hover {
+    color: var(--primary);
+    background-color: var(--primary-light);
+    border-color: var(--primary);
+}
+
+.page-item.active .page-link {
+    color: var(--white);
+    background-color: var(--primary);
+    border-color: var(--primary);
+}
+
+.page-item.disabled .page-link {
+    color: var(--text-muted);
+    background-color: var(--bg-card);
+    border-color: var(--border-color);
+    opacity: 0.6;
+}
+
+body.dark-mode .page-link:hover {
+    background-color: var(--gray-700);
+    color: var(--text-primary);
+    border-color: var(--gray-600);
+}
+
+/* ---------- Botones que usan colores fijos de Bootstrap ---------- */
+body.dark-mode .btn-secondary {
+    background-color: var(--gray-700);
+    color: var(--gray-100);
+}
+
+body.dark-mode .btn-secondary:hover {
+    background-color: var(--gray-600);
+}
+
+.btn-info {
+    background: linear-gradient(135deg, var(--info), var(--info-hover, var(--info)));
+    color: var(--white);
+}
+
+.btn-info:hover {
+    transform: scale(1.03);
+    color: var(--white);
+}
+
+.btn-warning {
+    background: linear-gradient(135deg, var(--warning), var(--warning-hover, var(--warning)));
+    color: var(--gray-900);
+}
+
+.btn-warning:hover {
+    transform: scale(1.03);
+    color: var(--gray-900);
+}
+
+.btn-light {
+    background-color: var(--gray-100);
+    color: var(--gray-900);
+}
+
+.btn-light:hover {
+    background-color: var(--gray-200);
+    color: var(--gray-900);
+}
+
+body.dark-mode .btn-light {
+    background-color: var(--gray-700);
+    color: var(--gray-100);
+}
+
+body.dark-mode .btn-light:hover {
+    background-color: var(--gray-600);
+    color: var(--gray-100);
+}
+
+body.dark-mode .btn-outline-secondary {
+    color: var(--gray-300);
+    border-color: var(--gray-500);
+}
+
+body.dark-mode .btn-outline-secondary:hover {
+    color: var(--gray-900);
+    background-color: var(--gray-300);
+    border-color: var(--gray-300);
+}
+
+body.dark-mode .btn-close {
+    filter: invert(1) grayscale(1) brightness(2);
+}
+
+/* ---------- Formularios: checks, grupos y archivos ---------- */
+.form-check-input {
+    background-color: var(--bg-input);
+    border-color: var(--input-border);
+}
+
+.form-check-input:checked {
+    background-color: var(--primary);
+    border-color: var(--primary);
+}
+
+.form-check-input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 0.2rem var(--primary-light);
+}
+
+.form-check-label {
+    color: var(--text-primary);
+}
+
+.input-group-text {
+    background-color: var(--gray-100);
+    border-color: var(--input-border);
+    color: var(--text-secondary);
+}
+
+body.dark-mode .input-group-text {
+    background-color: var(--gray-700);
+    color: var(--text-secondary);
+}
+
+input[type="file"].form-control {
+    padding: 0.45rem 0.6rem;
+}
+
+input[type="file"]::file-selector-button {
+    background-color: var(--gray-100);
+    color: var(--text-primary);
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius-sm);
+    padding: 0.35rem 0.7rem;
+    margin-right: 0.75rem;
+    cursor: pointer;
+}
+
+body.dark-mode input[type="file"]::file-selector-button {
+    background-color: var(--gray-700);
+    color: var(--text-primary);
+    border-color: var(--input-border);
+}
+
+/* El icono nativo del selector de fecha es negro y desaparece en oscuro. */
+body.dark-mode input[type="date"]::-webkit-calendar-picker-indicator,
+body.dark-mode input[type="time"]::-webkit-calendar-picker-indicator,
+body.dark-mode input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+body.dark-mode input[type="month"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+    opacity: 0.85;
+    cursor: pointer;
+}
+
+/* ---------- Tarjetas, separadores y utilidades ---------- */
+.card-footer {
+    background-color: transparent;
+    border-top: 1px solid var(--border-color);
+    color: var(--text-secondary);
+}
+
+hr {
+    border-color: var(--border-color);
+    opacity: 1;
+}
+
+body.dark-mode .bg-light {
+    background-color: var(--gray-750) !important;
+    color: var(--text-primary) !important;
+}
+
+body.dark-mode .card-header.bg-light {
+    background-color: var(--gray-750) !important;
+    color: var(--text-primary);
+}
+
+body.dark-mode .card-header.bg-light h1,
+body.dark-mode .card-header.bg-light h2,
+body.dark-mode .card-header.bg-light h3,
+body.dark-mode .card-header.bg-light h4,
+body.dark-mode .card-header.bg-light h5,
+body.dark-mode .card-header.bg-light h6,
+body.dark-mode .card-header.bg-light strong,
+body.dark-mode .card-header.bg-light span,
+body.dark-mode .card-header.bg-light a {
+    color: var(--text-primary);
+}
+
+/* Badges Bootstrap sin definición propia en custom.css */
+.badge-primary {
+    background-color: var(--primary-light);
+    color: var(--primary);
+}
+
+.badge-secondary {
+    background-color: var(--gray-200);
+    color: var(--gray-700);
+}
+
+.badge-light {
+    background-color: var(--gray-200);
+    color: var(--gray-700);
+}
+
+.badge-dark {
+    background-color: var(--gray-800);
+    color: var(--gray-100);
+}
+
+body.dark-mode .badge-primary {
+    background-color: rgba(37, 99, 235, 0.22);
+    color: #60a5fa;
+}
+
+body.dark-mode .badge-secondary,
+body.dark-mode .badge-light {
+    background-color: var(--gray-700);
+    color: var(--gray-300);
+}
+
+body.dark-mode .badge-dark {
+    background-color: var(--gray-200);
+    color: var(--gray-900);
+}
+
+/* Variantes semánticas: en oscuro usan fondo translúcido + texto claro,
+   en lugar del fondo casi blanco del tema claro. */
+body.dark-mode .badge-success {
+    background-color: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+}
+
+body.dark-mode .badge-warning {
+    background-color: rgba(245, 158, 11, 0.18);
+    color: #fcd34d;
+}
+
+body.dark-mode .badge-danger {
+    background-color: rgba(239, 68, 68, 0.18);
+    color: #fca5a5;
+}
+
+body.dark-mode .badge-info {
+    background-color: rgba(6, 182, 212, 0.18);
+    color: #67e8f9;
+}
+
+/* ---------- Tablas: pie y filas con color semántico ---------- */
+body.dark-mode .table > tfoot > tr > td,
+body.dark-mode .table > tfoot > tr > th {
+    background-color: var(--gray-750) !important;
+    color: var(--gray-100) !important;
+    border-color: var(--gray-700);
+}
+
+body.dark-mode .table > tfoot > tr.table-primary > td,
+body.dark-mode .table > tfoot > tr.table-primary > th {
+    background-color: rgba(37, 99, 235, 0.20) !important;
+    color: var(--gray-100) !important;
+}
+
+/* ---------- Menús, listas y paneles Bootstrap ---------- */
+.dropdown-menu,
+.list-group-item,
+.offcanvas,
+.accordion-item,
+.toast,
+.popover,
+.nav-tabs .nav-link,
+.nav-pills .nav-link {
+    background-color: var(--bg-card);
+    color: var(--text-primary);
+    border-color: var(--border-color);
+}
+
+.dropdown-menu {
+    box-shadow: var(--shadow-elevated);
+}
+
+.dropdown-item,
+.dropdown-header {
+    color: var(--text-primary);
+}
+
+.dropdown-item:hover,
+.dropdown-item:focus {
+    background-color: var(--primary-light);
+    color: var(--primary-hover);
+}
+
+.dropdown-divider {
+    border-color: var(--border-color);
+}
+
+body.dark-mode .dropdown-item:hover,
+body.dark-mode .dropdown-item:focus {
+    background-color: var(--gray-700);
+    color: var(--text-primary);
+}
+
+.list-group-item + .list-group-item {
+    border-top-color: var(--border-color);
+}
+
+.list-group-item.active {
+    background-color: var(--primary);
+    border-color: var(--primary);
+    color: var(--white);
+}
+
+.nav-tabs {
+    border-bottom-color: var(--border-color);
+}
+
+.nav-tabs .nav-link {
+    border-color: transparent;
+}
+
+.nav-tabs .nav-link:hover {
+    border-color: var(--border-color);
+}
+
+.nav-tabs .nav-link.active {
+    background-color: var(--bg-card);
+    border-color: var(--border-color) var(--border-color) var(--bg-card);
+    color: var(--primary);
+}
+
+.accordion-button {
+    background-color: var(--bg-card);
+    color: var(--text-primary);
+    box-shadow: none;
+}
+
+.accordion-button:not(.collapsed) {
+    background-color: var(--primary-light);
+    color: var(--primary-hover);
+}
+
+.accordion-button::after {
+    filter: none;
+}
+
+body.dark-mode .accordion-button::after {
+    filter: invert(1);
+}
+
+.modal-content {
+    background-color: var(--bg-card);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+}
+
+.modal-header,
+.modal-footer {
+    border-color: var(--border-color);
+}
+
+.toast-header {
+    background-color: var(--bg-card);
+    color: var(--text-primary);
+    border-bottom-color: var(--border-color);
+}
+
+.popover-header {
+    background-color: var(--bg-card);
+    color: var(--text-primary);
+    border-bottom-color: var(--border-color);
+}
+
+.progress {
+    background-color: var(--gray-200);
+}
+
+body.dark-mode .progress {
+    background-color: var(--gray-700);
+}
+
+/* ============================================================
+   FOTOS DE RECEPCIÓN Y ENTREGA (ANTES / DESPUÉS)
+   ============================================================ */
+.fotos-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--space-3);
+}
+
+.foto-item {
+    position: relative;
+    margin: 0;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color);
+    background-color: var(--gray-100);
+}
+
+body.dark-mode .foto-item {
+    background-color: var(--gray-800);
+}
+
+.foto-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform var(--transition-base);
+}
+
+.foto-item:hover img {
+    transform: scale(1.04);
+}
+
+.foto-item .foto-eliminar {
+    position: absolute;
+    top: 0.4rem;
+    right: 0.4rem;
+    z-index: 2;
+}
+
+.foto-item .foto-eliminar .btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: var(--radius-full);
+    background-color: rgba(17, 24, 39, 0.72);
+    color: #fff;
+    box-shadow: none;
+}
+
+.foto-item .foto-eliminar .btn:hover {
+    background-color: var(--danger);
+    transform: none;
+}
+
+.foto-tipo {
+    position: absolute;
+    left: 0.4rem;
+    bottom: 0.4rem;
+    z-index: 2;
+    padding: 0.15rem 0.5rem;
+    border-radius: var(--radius-full);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    color: #fff;
+    background-color: rgba(17, 24, 39, 0.72);
+    backdrop-filter: blur(2px);
+}
+
+.foto-vacio {
+    padding: var(--space-4);
+    text-align: center;
+    border: 1px dashed var(--border-color);
+    border-radius: var(--radius-md);
+    color: var(--text-muted);
+    background-color: transparent;
+}
+
+.foto-subida {
+    border-top: 1px solid var(--border-color);
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+}
+
+/* Vista de presentación «antes / después» */
+.presentacion-fotos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-4);
+}
+
+.presentacion-columna {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: var(--space-4);
+}
+
+.presentacion-columna h2 {
+    font-size: var(--font-size-lg);
+    margin-bottom: var(--space-3);
+}
+
+.presentacion-columna .fotos-grid {
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+}
+
+@media (max-width: 767.98px) {
+    .presentacion-fotos {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media print {
+    .presentacion-fotos {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .foto-item {
+        break-inside: avoid;
+    }
+}
+
+/* Complementos de modo oscuro para elementos con --primary-light fijo */
+.search-input::placeholder {
+    color: var(--text-muted);
+    opacity: 1;
+}
+
+body.dark-mode .search-shortcut {
+    background-color: var(--gray-700);
+    color: var(--text-secondary);
+}
+
+body.dark-mode .command-item-icon {
+    background-color: rgba(37, 99, 235, 0.22);
+    color: #60a5fa;
+}
+
+body.dark-mode .accordion-button:not(.collapsed) {
+    background-color: rgba(37, 99, 235, 0.22);
+    color: #93c5fd;
+}
+
+body.dark-mode .btn-outline:hover {
+    background-color: rgba(37, 99, 235, 0.22);
+    color: #93c5fd;
+    border-color: var(--primary);
+}
+
+/* Encabezado de la tarjeta de inicio de sesión: título y subtítulo
+   apilados (el .card-header global los ponía uno al lado del otro y
+   el texto se partía en columnas estrechas). */
+.login-header {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.15rem;
+}
+
+.login-header h3 {
+    line-height: 1.2;
+}
+
+/* Toggle de tema en las pantallas sin sesión (login, registro). */
+.auth-theme-toggle {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    z-index: 10;
 }

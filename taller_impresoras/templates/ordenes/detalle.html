@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "macros.html" import estado_badge %}
 
 {% block title %}Ver Orden - Taller de Impresoras{% endblock %}
 
@@ -54,7 +55,7 @@
             <div class="row">
                 <div class="col-md-4">
                     <p><strong>Fecha de Entrada:</strong> {{ orden.fecha_entrada }}</p>
-                    <p><strong>Estado:</strong> <span class="badge bg-{{ 'success' if orden.estado == 'Entregado' else 'warning' }}">{{ orden.estado }}</span></p>
+                    <p><strong>Estado:</strong> {{ estado_badge(orden.estado) }}</p>
                 </div>
                 <div class="col-md-4">
                     <p><strong>Técnico:</strong> {{ orden.tecnico.nombre if orden.tecnico else 'No asignado' }}</p>
@@ -81,32 +82,118 @@
         </div>
     </div>
 
+    <div class="card mb-3" id="fotos">
+        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="mb-0"><i class="bi bi-camera"></i> Fotos del equipo</h5>
+            {% if orden.fotos %}
+            <a href="{{ url_for('ordenes.presentacion', id=orden.id) }}"
+               class="btn btn-sm btn-light" target="_blank" rel="noopener">
+                <i class="bi bi-images"></i> Ver antes / después
+            </a>
+            {% endif %}
+        </div>
+        <div class="card-body">
+            <p class="text-muted small">
+                Documenta cómo llega el equipo (antes) y cómo se entrega (después).
+                Estas fotos quedan como historial y sirven para preparar publicaciones
+                de «antes y después» en redes sociales.
+            </p>
+
+            <div class="row g-4">
+                {% for tipo, titulo, icono, fotos in [
+                    ('recepcion', 'Antes (recepción)', 'bi-box-arrow-in-down', orden.fotos_recepcion),
+                    ('entrega', 'Después (entrega)', 'bi-box-arrow-up', orden.fotos_entrega)
+                ] %}
+                <div class="col-lg-6">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="mb-0"><i class="bi {{ icono }}"></i> {{ titulo }}</h6>
+                        <span class="badge badge-secondary">{{ fotos|length }}</span>
+                    </div>
+
+                    {% if fotos %}
+                    <div class="fotos-grid">
+                        {% for foto in fotos %}
+                        <div class="foto-item">
+                            <a href="{{ url_for('static', filename=foto.nombre_archivo) }}"
+                               target="_blank" rel="noopener">
+                                <img src="{{ url_for('static', filename=foto.nombre_archivo) }}"
+                                     alt="Foto de {{ 'recepción' if tipo == 'recepcion' else 'entrega' }} del equipo"
+                                     loading="lazy">
+                            </a>
+                            <span class="foto-tipo">{{ foto.fecha_subida.strftime('%d/%m/%Y') }}</span>
+                            <form method="POST"
+                                  action="{{ url_for('ordenes.eliminar_foto', foto_id=foto.id) }}"
+                                  class="foto-eliminar"
+                                  data-confirm="¿Eliminar esta foto? Esta acción no se puede deshacer.">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn"
+                                        aria-label="Eliminar foto de {{ 'recepción' if tipo == 'recepcion' else 'entrega' }}">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="foto-vacio">
+                        <i class="bi bi-image"></i>
+                        <span class="d-block mt-1">Sin fotos todavía.</span>
+                    </div>
+                    {% endif %}
+
+                    <form method="POST" enctype="multipart/form-data"
+                          action="{{ url_for('ordenes.subir_fotos', id=orden.id) }}"
+                          class="foto-subida">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="tipo" value="{{ tipo }}">
+                        <label class="form-label" for="fotos-{{ tipo }}">
+                            Añadir fotos de {{ 'recepción' if tipo == 'recepcion' else 'entrega' }}
+                        </label>
+                        <input type="file" class="form-control" id="fotos-{{ tipo }}"
+                               name="fotos" accept="image/png,image/jpeg,image/gif,image/webp"
+                               multiple data-preview-fotos="preview-{{ tipo }}">
+                        <small class="text-muted d-block mt-1">
+                            PNG, JPG, GIF o WebP; máx. 8 MB por foto y 32 MB por envío.
+                        </small>
+                        <div class="fotos-grid mt-3" id="preview-{{ tipo }}"></div>
+                        <button type="submit" class="btn btn-primary btn-sm mt-3">
+                            <i class="bi bi-cloud-arrow-up"></i> Subir fotos
+                        </button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
     {% if orden.piezas_usadas %}
     <div class="card mb-3">
         <div class="card-header bg-warning">
             <h5 class="mb-0">Piezas Utilizadas</h5>
         </div>
         <div class="card-body">
-            <table class="table table-sm">
-                <thead>
-                    <tr>
-                        <th>Pieza</th>
-                        <th>Cantidad</th>
-                        <th>Precio Unit.</th>
-                        <th>Subtotal</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for op in orden.piezas_usadas %}
-                    <tr>
-                        <td>{{ op.pieza_rel.nombre if op.pieza_rel else 'Pieza manual' }}</td>
-                        <td>{{ op.cantidad }} {{ op.pieza_rel.unidad if op.pieza_rel else '' }}</td>
-                        <td>${{ "%.2f"|format(op.precio_unitario) }}</td>
-                        <td>${{ "%.2f"|format(op.cantidad * op.precio_unitario) }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+            <div class="table-responsive">
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Pieza</th>
+                            <th>Cantidad</th>
+                            <th>Precio Unit.</th>
+                            <th>Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for op in orden.piezas_usadas %}
+                        <tr>
+                            <td>{{ op.pieza_rel.nombre if op.pieza_rel else 'Pieza manual' }}</td>
+                            <td>{{ op.cantidad }} {{ op.pieza_rel.unidad if op.pieza_rel else '' }}</td>
+                            <td>${{ "%.2f"|format(op.precio_unitario) }}</td>
+                            <td>${{ "%.2f"|format(op.cantidad * op.precio_unitario) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
     {% endif %}

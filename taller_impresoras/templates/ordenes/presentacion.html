@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+
+{% block title %}Antes y después - Orden #{{ orden.numero_orden }}{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs no-print" aria-label="Ruta de navegación">
+    <div class="breadcrumb-item">
+        <a href="{{ url_for('dashboard') }}">Dashboard</a>
+    </div>
+    <div class="breadcrumb-item">
+        <a href="{{ url_for('ordenes.index') }}">Órdenes</a>
+    </div>
+    <div class="breadcrumb-item">
+        <a href="{{ url_for('ordenes.ver', id=orden.id) }}">Orden #{{ orden.numero_orden }}</a>
+    </div>
+    <div class="breadcrumb-item active">Antes y después</div>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="presentacion-orden">
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4 no-print">
+        <div>
+            <h2 class="mb-1"><i class="bi bi-images"></i> Antes y después</h2>
+            <p class="text-muted mb-0">Orden #{{ orden.numero_orden }} · {{ orden.cliente.nombre }}</p>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ url_for('ordenes.ver', id=orden.id) }}#fotos" class="btn btn-secondary">
+                <i class="bi bi-arrow-left"></i> Volver a la orden
+            </a>
+            <button type="button" class="btn btn-primary" data-print>
+                <i class="bi bi-printer"></i> Imprimir / Guardar PDF
+            </button>
+        </div>
+    </div>
+
+    <div class="presentacion-encabezado">
+        <div class="presentacion-marca">
+            {% if config.get('logotipo_taller') %}
+            <img src="{{ url_for('static', filename=config.get('logotipo_taller').replace('static/', '')) }}"
+                 alt="Logotipo del taller" class="presentacion-logo">
+            {% endif %}
+            <div>
+                <h1>{{ config.get('nombre_taller', 'Taller de Impresoras') }}</h1>
+                {% if config.get('telefono_taller') or config.get('direccion_taller') %}
+                <p class="text-muted mb-0">
+                    {{ config.get('direccion_taller', '') }}
+                    {% if config.get('telefono_taller') %} · Tel: {{ config.get('telefono_taller') }}{% endif %}
+                </p>
+                {% endif %}
+            </div>
+        </div>
+        <div class="presentacion-datos">
+            <p><strong>Orden:</strong> #{{ orden.numero_orden }}</p>
+            <p><strong>Cliente:</strong> {{ orden.cliente.nombre }}</p>
+            {% if orden.dispositivo %}
+            <p><strong>Equipo:</strong> {{ orden.dispositivo.tipo }} {{ orden.dispositivo.marca }}
+                {{ orden.dispositivo.modelo }}</p>
+            {% endif %}
+            <p><strong>Entrega:</strong> {{ orden.fecha_entrega.strftime('%d/%m/%Y') if orden.fecha_entrega else 'Pendiente' }}</p>
+        </div>
+    </div>
+
+    <div class="presentacion-fotos">
+        {% for tipo, titulo, subtitulo, icono, fotos in [
+            ('recepcion', 'Antes', 'Cómo llegó el equipo', 'bi-box-arrow-in-down', orden.fotos_recepcion),
+            ('entrega', 'Después', 'Cómo se entrega', 'bi-box-arrow-up', orden.fotos_entrega)
+        ] %}
+        <section class="presentacion-columna">
+            <header class="presentacion-columna-cabecera">
+                <h2><i class="bi {{ icono }}"></i> {{ titulo }}</h2>
+                <span class="badge badge-secondary">{{ fotos|length }} foto(s)</span>
+            </header>
+            <p class="text-muted small">{{ subtitulo }}</p>
+
+            {% if fotos %}
+            <div class="fotos-grid">
+                {% for foto in fotos %}
+                <figure class="foto-item">
+                    <img src="{{ url_for('static', filename=foto.nombre_archivo) }}"
+                         alt="Foto de {{ titulo|lower }} del equipo, {{ foto.fecha_subida.strftime('%d/%m/%Y') }}"
+                         loading="lazy">
+                    <figcaption class="foto-tipo">{{ foto.fecha_subida.strftime('%d/%m/%Y') }}</figcaption>
+                </figure>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="foto-vacio">
+                <i class="bi bi-image"></i>
+                <span class="d-block mt-1">Sin fotos de {{ titulo|lower }} todavía.</span>
+            </div>
+            {% endif %}
+        </section>
+        {% endfor %}
+    </div>
+
+    <p class="presentacion-pie text-muted small">
+        Documento generado por {{ config.get('nombre_taller', 'SGMegaPrintLab') }}{% if orden.fecha_entrega %} ·
+        {{ orden.fecha_entrega.strftime('%d/%m/%Y') }}{% endif %}
+    </p>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .presentacion-encabezado {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: var(--space-4);
+        padding-bottom: var(--space-4);
+        margin-bottom: var(--space-5);
+        border-bottom: 2px solid var(--border-color);
+    }
+
+    .presentacion-marca {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+    }
+
+    .presentacion-marca h1 {
+        font-size: var(--font-size-xl);
+        margin-bottom: 0.15rem;
+    }
+
+    .presentacion-logo {
+        max-height: 64px;
+        width: auto;
+    }
+
+    .presentacion-datos {
+        font-size: var(--font-size-sm);
+        color: var(--text-secondary);
+    }
+
+    .presentacion-datos p {
+        margin-bottom: 0.2rem;
+    }
+
+    .presentacion-columna-cabecera {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: var(--space-2);
+        margin-bottom: var(--space-1);
+    }
+
+    .presentacion-columna-cabecera h2 {
+        margin-bottom: 0;
+    }
+
+    .presentacion-pie {
+        margin-top: var(--space-5);
+        text-align: center;
+    }
+
+    @media print {
+        .sidebar,
+        .navbar-top,
+        .mobile-bottom-nav,
+        .mobile-more-menu,
+        .skip-link {
+            display: none !important;
+        }
+
+        .main-content {
+            margin-left: 0 !important;
+            padding: 0 !important;
+        }
+
+        .presentacion-orden {
+            color: #111827;
+        }
+
+        .presentacion-columna {
+            border-color: #d1d5db;
+        }
+    }
+</style>
+{% endblock %}

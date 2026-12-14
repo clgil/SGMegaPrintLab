@@ -46,11 +46,13 @@ def test_upgrade_completo_y_idempotente(tmp_path):
 
     assert 'audit_log' in tablas
     assert 'login_intentos' in tablas
+    assert 'orden_fotos' in tablas
 
     assert 'ix_ordenes_estado' in indices
     assert 'ix_gastos_fecha' in indices
     assert 'ix_movimientos_inventario_pieza_id' in indices
-    assert version == '68a53bb1b75d'
+    assert 'ix_orden_fotos_orden_id' in indices
+    assert version == '3c7e9a1b5d24'
 
     # Aplicar de nuevo no debe fallar ni cambiar la versión.
     resultado = _flask(env, 'db', 'upgrade')

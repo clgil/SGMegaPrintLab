@@ -7,19 +7,19 @@
     <div class="row mb-4">
         <div class="col-12">
             <div class="d-flex justify-content-between align-items-center">
-                <h2><i class="fas fa-file-medical"></i> {{ accion }} Orden de Reparación</h2>
+                <h2><i class="bi bi-file-medical"></i> {{ accion }} Orden de Reparación</h2>
                 <a href="{{ url_for('ordenes.ver', id=orden.id) }}" class="btn btn-secondary">
-                    <i class="fas fa-arrow-left"></i> Volver al detalle
+                    <i class="bi bi-arrow-left"></i> Volver al detalle
                 </a>
             </div>
         </div>
     </div>
 
-    <form method="POST" action="{{ url_for('ordenes.editar', id=orden.id) }}">
+    <form method="POST" enctype="multipart/form-data" action="{{ url_for('ordenes.editar', id=orden.id) }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="card mb-4">
             <div class="card-header bg-primary text-white">
-                <h5 class="mb-0"><i class="fas fa-user"></i> Información del Cliente</h5>
+                <h5 class="mb-0"><i class="bi bi-person"></i> Información del Cliente</h5>
             </div>
             <div class="card-body">
                 <div class="row">
@@ -55,7 +55,7 @@
 
         <div class="card mb-4">
             <div class="card-header bg-success text-white">
-                <h5 class="mb-0"><i class="fas fa-tools"></i> Detalles de la Reparación</h5>
+                <h5 class="mb-0"><i class="bi bi-tools"></i> Detalles de la Reparación</h5>
             </div>
             <div class="card-body">
                 <div class="row">
@@ -127,7 +127,7 @@
 
         <div class="card mb-4">
             <div class="card-header bg-info text-white">
-                <h5 class="mb-0"><i class="fas fa-cogs"></i> Piezas Utilizadas</h5>
+                <h5 class="mb-0"><i class="bi bi-gear"></i> Piezas Utilizadas</h5>
             </div>
             <div class="card-body">
                 <div id="lista-piezas">
@@ -146,12 +146,12 @@
                     </div>
                     <div class="col-md-2">
                         <button type="button" class="btn btn-sm btn-outline-primary w-100" id="btn-agregar-pieza">
-                            <i class="fas fa-plus"></i> Agregar
+                            <i class="bi bi-plus-lg"></i> Agregar
                         </button>
                     </div>
                     <div class="col-md-2">
                         <button type="button" class="btn btn-sm btn-outline-secondary w-100" id="btn-agregar-manual">
-                            <i class="fas fa-pencil"></i> Otra
+                            <i class="bi bi-pencil"></i> Otra
                         </button>
                     </div>
                 </div>
@@ -162,7 +162,7 @@
 
         <div class="card mb-4">
             <div class="card-header bg-warning">
-                <h5 class="mb-0"><i class="fas fa-dollar-sign"></i> Mano de Obra</h5>
+                <h5 class="mb-0"><i class="bi bi-currency-dollar"></i> Mano de Obra</h5>
             </div>
             <div class="card-body">
                 <div class="row">
@@ -186,7 +186,7 @@
 
         <div class="card mb-4">
             <div class="card-header bg-success text-white">
-                <h5 class="mb-0"><i class="fas fa-calculator"></i> Resumen de Costos</h5>
+                <h5 class="mb-0"><i class="bi bi-calculator"></i> Resumen de Costos</h5>
             </div>
             <div class="card-body">
                 <div class="row">
@@ -205,7 +205,7 @@
 
         <div class="card mb-4">
             <div class="card-header bg-secondary text-white">
-                <h5 class="mb-0"><i class="fas fa-sticky-note"></i> Notas Internas</h5>
+                <h5 class="mb-0"><i class="bi bi-sticky"></i> Notas Internas</h5>
             </div>
             <div class="card-body">
                 <div class="form-group">
@@ -215,12 +215,30 @@
             </div>
         </div>
 
+        <div class="card mb-4">
+            <div class="card-header bg-dark text-white">
+                <h5 class="mb-0"><i class="bi bi-camera"></i> Fotos de entrega (después)</h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-3">
+                    Añade fotos del equipo ya reparado y limpio, listo para entregar.
+                    Puedes subirlas ahora o más tarde desde el detalle de la orden.
+                </p>
+                <label class="form-label" for="fotos_entrega">Fotos del equipo terminado</label>
+                <input type="file" class="form-control" id="fotos_entrega"
+                       name="fotos_entrega" accept="image/png,image/jpeg,image/gif,image/webp"
+                       multiple data-preview-fotos="preview-fotos-entrega">
+                <small class="text-muted">Hasta 10 fotos por envío (PNG, JPG, GIF o WebP; máx. 8 MB por foto y 32 MB por envío).</small>
+                <div class="fotos-grid mt-3" id="preview-fotos-entrega"></div>
+            </div>
+        </div>
+
         <div class="form-group">
             <button type="submit" class="btn btn-primary btn-lg">
-                <i class="fas fa-save"></i> Guardar Cambios
+                <i class="bi bi-save"></i> Guardar Cambios
             </button>
             <a href="{{ url_for('ordenes.ver', id=orden.id) }}" class="btn btn-secondary btn-lg">
-                <i class="fas fa-times"></i> Cancelar
+                <i class="bi bi-x-lg"></i> Cancelar
             </a>
         </div>
     </form>
@@ -340,11 +358,11 @@ function renderizarPiezas() {
             <td>${pieza.cantidad}</td>
             <td>$${pieza.precio.toFixed(2)}</td>
             <td>$${total.toFixed(2)}</td>
-            <td><button type="button" class="btn btn-sm btn-danger" data-eliminar-pieza="${index}"><i class="fas fa-trash"></i></button></td>
+            <td><button type="button" class="btn btn-sm btn-danger" data-eliminar-pieza="${index}"><i class="bi bi-trash"></i></button></td>
         </tr>`;
     });
     
-    html += `</tbody><tfoot><tr><td colspan="4" class="text-right"><strong>Total Piezas:</strong></td><td colspan="2"><strong>$${totalPiezas.toFixed(2)}</strong></td></tr></tfoot></table>`;
+    html += `</tbody><tfoot><tr><td colspan="4" class="text-end"><strong>Total Piezas:</strong></td><td colspan="2"><strong>$${totalPiezas.toFixed(2)}</strong></td></tr></tfoot></table>`;
     container.innerHTML = html;
     
     // Actualizar campo oculto

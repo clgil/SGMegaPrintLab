@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "macros.html" import estado_badge %}
 
 {% block title %}Órdenes por Estado{% endblock %}
 
@@ -17,9 +18,9 @@
     <div class="row mb-4 no-print">
         <div class="col-12">
             <div class="d-flex justify-content-between align-items-center">
-                <h2><i class="fas fa-tasks"></i> Órdenes por Estado</h2>
+                <h2><i class="bi bi-list-task"></i> Órdenes por Estado</h2>
                 <a href="{{ url_for('reportes.index') }}" class="btn btn-secondary">
-                    <i class="fas fa-arrow-left"></i> Volver a reportes
+                    <i class="bi bi-arrow-left"></i> Volver a reportes
                 </a>
             </div>
         </div>
@@ -27,7 +28,7 @@
 
     <div class="card mb-4">
         <div class="card-header bg-primary text-white">
-            <h5 class="mb-0"><i class="fas fa-chart-pie"></i> Resumen de Órdenes</h5>
+            <h5 class="mb-0"><i class="bi bi-pie-chart"></i> Resumen de Órdenes</h5>
         </div>
         <div class="card-body">
             <div class="row">
@@ -44,25 +45,7 @@
                             <tbody>
                                 {% for resultado in resultados %}
                                 <tr>
-                                    <td>
-                                        {% if resultado[0] == 'Recibido' %}
-                                            <span class="badge badge-secondary">{{ resultado[0] }}</span>
-                                        {% elif resultado[0] == 'En diagnostico' %}
-                                            <span class="badge badge-info">{{ resultado[0] }}</span>
-                                        {% elif resultado[0] == 'Esperando piezas' %}
-                                            <span class="badge badge-warning">{{ resultado[0] }}</span>
-                                        {% elif resultado[0] == 'En reparacion' %}
-                                            <span class="badge badge-primary">{{ resultado[0] }}</span>
-                                        {% elif resultado[0] == 'Listo para entregar' %}
-                                            <span class="badge badge-success">{{ resultado[0] }}</span>
-                                        {% elif resultado[0] == 'Entregado' %}
-                                            <span class="badge badge-success">{{ resultado[0] }}</span>
-                                        {% elif resultado[0] == 'Cancelado' %}
-                                            <span class="badge badge-danger">{{ resultado[0] }}</span>
-                                        {% else %}
-                                            <span class="badge badge-light">{{ resultado[0] }}</span>
-                                        {% endif %}
-                                    </td>
+                                    <td>{{ estado_badge(resultado[0]) }}</td>
                                     <td class="text-end"><strong>{{ resultado[1] }}</strong></td>
                                     <td class="text-end">
                                         {% if total > 0 %}
@@ -123,6 +106,14 @@ const datos = {
     }]
 };
 
+// Colores del gráfico derivados del tema activo (claro/oscuro).
+function colorTema(nombre, respaldo) {
+    const valor = getComputedStyle(document.body).getPropertyValue(nombre).trim();
+    return valor || respaldo;
+}
+const colorTexto = colorTema('--text-secondary', '#475569');
+Chart.defaults.color = colorTexto;
+
 const grafico = new Chart(ctx, {
     type: 'doughnut',
     data: datos,
@@ -130,10 +121,23 @@ const grafico = new Chart(ctx, {
         responsive: true,
         plugins: {
             legend: {
-                position: 'bottom'
+                position: 'bottom',
+                labels: {
+                    color: colorTexto,
+                    usePointStyle: true,
+                    padding: 16
+                }
             }
         }
     }
+});
+
+// Recolorear la leyenda cuando el usuario cambia de tema.
+document.addEventListener('themechange', function (evento) {
+    const oscuro = evento.detail && evento.detail.theme === 'dark';
+    grafico.options.plugins.legend.labels.color =
+        colorTema('--text-secondary', oscuro ? '#cbd5e1' : '#475569');
+    grafico.update();
 });
 </script>
 {% endblock %}

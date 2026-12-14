@@ -26,6 +26,21 @@
     {% block extra_css %}{% endblock %}
 </head>
 <body>
+    {# Aplicar el tema antes de pintar evita el destello blanco al cargar
+       una página en modo oscuro. app.js mantiene luego el estado. #}
+    <script nonce="{{ csp_nonce }}">
+    (function () {
+        try {
+            var guardado = localStorage.getItem('theme');
+            var oscuro = guardado
+                ? guardado === 'dark'
+                : !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            if (oscuro) document.body.classList.add('dark-mode');
+            document.documentElement.style.colorScheme = oscuro ? 'dark' : 'light';
+        } catch (e) { /* localStorage bloqueado: usar tema claro */ }
+    })();
+    </script>
+
     <!-- Accesibilidad: primer elemento enfocable para saltar la navegación -->
     <a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
 
@@ -405,6 +420,11 @@
     </main>
     {% else %}
     <!-- Sin autenticación -->
+    <button class="btn-icon auth-theme-toggle" type="button"
+            aria-label="Activar tema oscuro" aria-pressed="false"
+            title="Cambiar tema" id="themeToggle">
+        <i class="bi bi-moon-stars"></i>
+    </button>
     <div class="container mt-5" id="contenido-principal" tabindex="-1">
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}

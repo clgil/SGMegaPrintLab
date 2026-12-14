@@ -36,7 +36,7 @@
                 </div>
                 <div class="card-body">
                     <p><strong>Stock Actual:</strong> 
-                        <span class="badge bg-{{ 'danger' if pieza.cantidad <= pieza.cantidad_minima else 'success' }} fs-6">
+                        <span class="badge badge-{{ 'danger' if pieza.cantidad <= pieza.cantidad_minima else 'success' }} fs-6">
                             {{ pieza.cantidad }} {{ pieza.unidad }}
                         </span>
                     </p>
@@ -57,9 +57,9 @@
                 <div class="card-body">
                     <p><strong>Activo:</strong> 
                         {% if pieza.activo %}
-                        <span class="badge bg-success">Sí</span>
+                        <span class="badge badge-success">Sí</span>
                         {% else %}
-                        <span class="badge bg-danger">No</span>
+                        <span class="badge badge-danger">No</span>
                         {% endif %}
                     </p>
                     <p><strong>Última Actualización:</strong> {{ pieza.fecha_actualizacion or 'N/A' }}</p>
@@ -95,11 +95,11 @@
                         <td>{{ mov.fecha }}</td>
                         <td>
                             {% if mov.tipo == 'entrada' %}
-                            <span class="badge bg-success">📥 Entrada</span>
+                            <span class="badge badge-success">📥 Entrada</span>
                             {% elif mov.tipo == 'salida' %}
-                            <span class="badge bg-danger">📤 Salida</span>
+                            <span class="badge badge-danger">📤 Salida</span>
                             {% else %}
-                            <span class="badge bg-warning">⚠️ Ajuste</span>
+                            <span class="badge badge-warning">⚠️ Ajuste</span>
                             {% endif %}
                         </td>
                         <td>{{ mov.cantidad }} {{ pieza.unidad }}</td>

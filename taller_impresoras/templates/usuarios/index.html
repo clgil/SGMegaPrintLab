@@ -50,20 +50,20 @@
                             <td>{{ usuario.usuario }}</td>
                             <td>
                                 {% if usuario.rol == 'administrador' %}
-                                    <span class="badge bg-danger">{{ usuario.rol | capitalize }}</span>
+                                    <span class="badge badge-danger">{{ usuario.rol | capitalize }}</span>
                                 {% elif usuario.rol == 'tecnico' %}
-                                    <span class="badge bg-info">{{ usuario.rol | capitalize }}</span>
+                                    <span class="badge badge-info">{{ usuario.rol | capitalize }}</span>
                                 {% elif usuario.rol == 'proveedor' %}
-                                    <span class="badge bg-warning">{{ usuario.rol | capitalize }}</span>
+                                    <span class="badge badge-warning">{{ usuario.rol | capitalize }}</span>
                                 {% else %}
-                                    <span class="badge bg-secondary">{{ usuario.rol | capitalize }}</span>
+                                    <span class="badge badge-secondary">{{ usuario.rol | capitalize }}</span>
                                 {% endif %}
                             </td>
                             <td>
                                 {% if usuario.activo == 1 %}
-                                    <span class="badge bg-success">Activo</span>
+                                    <span class="badge badge-success">Activo</span>
                                 {% else %}
-                                    <span class="badge bg-danger">Inactivo</span>
+                                    <span class="badge badge-danger">Inactivo</span>
                                 {% endif %}
                             </td>
                             <td class="d-none d-lg-table-cell">

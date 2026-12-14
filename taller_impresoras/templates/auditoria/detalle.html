@@ -18,9 +18,9 @@
                 <div class="col-md-3"><strong>Usuario:</strong><br>{{ log.username or 'sistema' }}
                     {% if log.user_id %}<span class="text-muted small">(id {{ log.user_id }})</span>{% endif %}</div>
                 <div class="col-md-2"><strong>Acción:</strong><br>
-                    {% if log.action == 'DELETE' %}<span class="badge bg-danger">DELETE</span>
-                    {% elif log.action == 'CREATE' %}<span class="badge bg-success">CREATE</span>
-                    {% else %}<span class="badge bg-warning text-dark">UPDATE</span>{% endif %}</div>
+                    {% if log.action == 'DELETE' %}<span class="badge badge-danger">DELETE</span>
+                    {% elif log.action == 'CREATE' %}<span class="badge badge-success">CREATE</span>
+                    {% else %}<span class="badge badge-warning">UPDATE</span>{% endif %}</div>
                 <div class="col-md-2"><strong>Tabla:</strong><br>{{ tablas.get(log.table_name, log.table_name) }}</div>
                 <div class="col-md-2"><strong>Registro:</strong><br>#{{ log.record_id }}</div>
             </div>
@@ -31,7 +31,7 @@
     <div class="row">
         <div class="col-md-6">
             <div class="card h-100">
-                <div class="card-header bg-light"><strong>Valores anteriores (old_values)</strong></div>
+                <div class="card-header"><strong>Valores anteriores (old_values)</strong></div>
                 <div class="card-body">
                     <pre class="small mb-0" style="white-space: pre-wrap;">{{ log.old_values or '—' }}</pre>
                 </div>
@@ -39,7 +39,7 @@
         </div>
         <div class="col-md-6">
             <div class="card h-100">
-                <div class="card-header bg-light"><strong>Valores nuevos (new_values)</strong></div>
+                <div class="card-header"><strong>Valores nuevos (new_values)</strong></div>
                 <div class="card-body">
                     <pre class="small mb-0" style="white-space: pre-wrap;">{{ log.new_values or '—' }}</pre>
                 </div>
@@ -50,7 +50,7 @@
     {% set cambios = log.resumen_cambios() %}
     {% if cambios %}
     <div class="card mt-4">
-        <div class="card-header bg-light"><strong>Cambios detectados</strong></div>
+        <div class="card-header"><strong>Cambios detectados</strong></div>
         <div class="table-responsive">
             <table class="table table-sm table-striped mb-0">
                 <thead><tr><th>Campo</th><th>Antes</th><th>Después</th></tr></thead>

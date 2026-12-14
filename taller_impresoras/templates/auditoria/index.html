@@ -75,11 +75,11 @@
                             <td><strong>{{ log.username or 'sistema' }}</strong></td>
                             <td>
                                 {% if log.action == 'DELETE' %}
-                                    <span class="badge bg-danger">DELETE</span>
+                                    <span class="badge badge-danger">DELETE</span>
                                 {% elif log.action == 'CREATE' %}
-                                    <span class="badge bg-success">CREATE</span>
+                                    <span class="badge badge-success">CREATE</span>
                                 {% else %}
-                                    <span class="badge bg-warning text-dark">UPDATE</span>
+                                    <span class="badge badge-warning">UPDATE</span>
                                 {% endif %}
                             </td>
                             <td>{{ tablas.get(log.table_name, log.table_name) }}</td>

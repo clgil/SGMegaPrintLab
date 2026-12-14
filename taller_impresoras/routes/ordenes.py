@@ -5,12 +5,14 @@ Adaptado a la realidad cubana - Junio 2026
 Este es el módulo principal del sistema, maneja el ciclo completo de las órdenes
 """
 from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify, send_file
-from models import db, Orden, Cliente, Dispositivo, Tecnico, Pieza
+from flask_login import current_user
+from models import db, Orden, OrdenFoto, Cliente, Dispositivo, Tecnico, Pieza
 from models import parsear_fecha_form, fecha_input, datetime_input
 from datetime import date, datetime
 from routes.decorators import rol_requerido
 import json
 from sqlalchemy.exc import IntegrityError
+from services import fotos_service
 from services.inventario_service import (consumir_piezas_orden,
                                          devolver_piezas_orden,
                                          preparar_eliminacion_orden,
@@ -27,6 +29,38 @@ ESTADOS_VALIDOS = [
     'Recibido', 'En diagnostico', 'Esperando piezas', 'En reparacion',
     'Listo para entregar', 'Entregado', 'Cancelado',
 ]
+
+
+def _guardar_fotos_subidas(orden, archivos, tipo):
+    """Guarda fotos recibidas desde un formulario y avisa por flash.
+
+    No interrumpe la operación principal (crear/editar la orden): si una
+    foto falla, la orden se guarda igual y el usuario ve el motivo.
+    """
+    archivos = [archivo for archivo in (archivos or []) if archivo and archivo.filename]
+    if not archivos:
+        return 0
+
+    guardadas, errores = fotos_service.guardar_fotos(
+        orden, archivos, tipo, getattr(current_user, 'id', None))
+
+    if guardadas:
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            for foto in guardadas:
+                fotos_service.eliminar_archivo(foto)
+            flash('No se pudieron guardar las fotos de la orden.', 'danger')
+            return 0
+        etiqueta = 'recepción' if tipo == 'recepcion' else 'entrega'
+        flash(f'{len(guardadas)} foto(s) de {etiqueta} guardada(s).', 'success')
+    else:
+        db.session.rollback()
+
+    for error in errores:
+        flash(error, 'warning' if guardadas else 'danger')
+    return len(guardadas)
 
 
 def generar_numero_orden():
@@ -146,6 +180,10 @@ def nuevo():
             db.session.commit()
             numero_orden = orden.numero_orden
 
+        # Fotos del estado en que se recibe el equipo (el «antes»).
+        _guardar_fotos_subidas(orden, request.files.getlist('fotos_recepcion'),
+                               'recepcion')
+
         flash(f'Orden {numero_orden} creada correctamente', 'success')
         return redirect(url_for('ordenes.editar', id=orden.id))
     
@@ -168,6 +206,44 @@ def ver(id):
     return render_template('ordenes/detalle.html', orden=orden,
                            fecha_input=fecha_input,
                            datetime_input=datetime_input)
+
+
+@ordenes_bp.route('/<int:id>/fotos', methods=['POST'])
+@rol_requerido(['administrador', 'tecnico'])
+def subir_fotos(id):
+    """Sube fotos de recepción o entrega desde el detalle de la orden."""
+    orden = Orden.query.get_or_404(id)
+    tipo = request.form.get('tipo', 'recepcion')
+    if tipo not in OrdenFoto.TIPOS_VALIDOS:
+        flash('Tipo de foto no válido.', 'danger')
+        return redirect(url_for('ordenes.ver', id=orden.id) + '#fotos')
+
+    _guardar_fotos_subidas(orden, request.files.getlist('fotos'), tipo)
+    return redirect(url_for('ordenes.ver', id=orden.id) + '#fotos')
+
+
+@ordenes_bp.route('/fotos/<int:foto_id>/eliminar', methods=['POST'])
+@rol_requerido(['administrador', 'tecnico'])
+def eliminar_foto(foto_id):
+    """Elimina una foto de la orden y su archivo en disco."""
+    foto = OrdenFoto.query.get_or_404(foto_id)
+    orden_id = foto.orden_id
+    fotos_service.eliminar_archivo(foto)
+    db.session.delete(foto)
+    db.session.commit()
+    flash('Foto eliminada.', 'info')
+    return redirect(url_for('ordenes.ver', id=orden_id) + '#fotos')
+
+
+@ordenes_bp.route('/<int:id>/presentacion')
+@rol_requerido(['administrador', 'tecnico'])
+def presentacion(id):
+    """Vista limpia «antes / después» para preparar contenido de redes."""
+    orden = Orden.query.get_or_404(id)
+    from models import Configuracion
+    config = {c.clave: c.valor for c in Configuracion.query.all()}
+    return render_template('ordenes/presentacion.html', orden=orden,
+                           config=config)
 
 
 @ordenes_bp.route('/editar/<int:id>', methods=['GET', 'POST'])
@@ -318,6 +394,10 @@ def editar(id):
         # PASO 8: Guardar cambios
         db.session.commit()
 
+        # Fotos de entrega subidas desde el formulario de edición (el «después»).
+        _guardar_fotos_subidas(orden, request.files.getlist('fotos_entrega'),
+                               'entrega')
+
         flash('Orden ' + str(orden.numero_orden) + ' actualizada correctamente', 'success')
         return redirect(url_for('ordenes.ver', id=orden.id))
 
@@ -362,6 +442,9 @@ def eliminar(id):
     # Devolver piezas al stock, conservar movimientos y desvincular la orden
     # (con foreign_keys=ON un borrado directo rompería las FK).
     preparar_eliminacion_orden(orden)
+
+    # Las fotos también se eliminan del disco (la BD lo hace por cascada).
+    fotos_service.eliminar_archivos_orden(orden)
 
     db.session.delete(orden)
     db.session.commit()

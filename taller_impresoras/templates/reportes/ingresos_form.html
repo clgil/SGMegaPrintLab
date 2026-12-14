@@ -7,9 +7,9 @@
     <div class="row mb-4">
         <div class="col-12">
             <div class="d-flex justify-content-between align-items-center">
-                <h2><i class="fas fa-chart-line"></i> Reporte de Ingresos</h2>
+                <h2><i class="bi bi-graph-up"></i> Reporte de Ingresos</h2>
                 <a href="{{ url_for('reportes.index') }}" class="btn btn-secondary">
-                    <i class="fas fa-arrow-left"></i> Volver a reportes
+                    <i class="bi bi-arrow-left"></i> Volver a reportes
                 </a>
             </div>
         </div>
@@ -19,7 +19,7 @@
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="card mb-4">
             <div class="card-header bg-primary text-white">
-                <h5 class="mb-0"><i class="fas fa-calendar-alt"></i> Seleccionar Rango de Fechas</h5>
+                <h5 class="mb-0"><i class="bi bi-calendar-event"></i> Seleccionar Rango de Fechas</h5>
             </div>
             <div class="card-body">
                 <div class="row">
@@ -36,8 +36,8 @@
                         </div>
                     </div>
                     <div class="col-md-4 d-flex align-items-end">
-                        <button type="submit" class="btn btn-primary btn-block">
-                            <i class="fas fa-search"></i> Generar Reporte
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-search"></i> Generar Reporte
                         </button>
                     </div>
                 </div>
@@ -46,7 +46,7 @@
     </form>
 
     <div class="alert alert-info">
-        <i class="fas fa-info-circle"></i> 
+        <i class="bi bi-info-circle"></i>
         Seleccione un rango de fechas para ver las órdenes entregadas y los ingresos totales en ese período.
     </div>
 </div>
