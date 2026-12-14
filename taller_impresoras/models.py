@@ -203,6 +203,18 @@ class Cliente(db.Model):
     
     # Valores válidos para tipo_cliente
     TIPOS_CLIENTE_VALIDOS = ['TCP', 'Mypyme', 'PDL', 'Empresa Estatal', 'CNA', 'CPA', 'Persona natural']
+
+    # Etiquetas legibles para mostrar en formularios y ayuda.
+    # El valor almacenado en la base de datos no cambia.
+    ETIQUETAS_TIPO_CLIENTE = {
+        'TCP': 'TCP — Trabajador por Cuenta Propia',
+        'Mypyme': 'Mipyme — Micro, pequeña y mediana empresa',
+        'PDL': 'PDL — Proyecto de Desarrollo Local',
+        'Empresa Estatal': 'Empresa Estatal',
+        'CNA': 'CNA — Cooperativa No Agropecuaria',
+        'CPA': 'CPA — Cooperativa de Producción Agropecuaria',
+        'Persona natural': 'Persona natural',
+    }
     
     # Relaciones
     dispositivos = db.relationship('Dispositivo', backref='cliente', lazy=True)

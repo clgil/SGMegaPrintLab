@@ -114,7 +114,7 @@ def nuevo():
         flash('Cliente registrado correctamente', 'success')
         return redirect(url_for('clientes.index'))
     
-    return render_template('clientes/formulario.html', cliente=None, accion='Crear', tipos_cliente=Cliente.TIPOS_CLIENTE_VALIDOS)
+    return render_template('clientes/formulario.html', cliente=None, accion='Crear', tipos_cliente=Cliente.TIPOS_CLIENTE_VALIDOS, etiquetas_tipo_cliente=Cliente.ETIQUETAS_TIPO_CLIENTE)
 
 
 @clientes_bp.route('/editar/<int:id>', methods=['GET', 'POST'])
@@ -149,7 +149,7 @@ def editar(id):
         flash('Cliente actualizado correctamente', 'success')
         return redirect(url_for('clientes.index'))
     
-    return render_template('clientes/formulario.html', cliente=cliente, accion='Editar', tipos_cliente=Cliente.TIPOS_CLIENTE_VALIDOS)
+    return render_template('clientes/formulario.html', cliente=cliente, accion='Editar', tipos_cliente=Cliente.TIPOS_CLIENTE_VALIDOS, etiquetas_tipo_cliente=Cliente.ETIQUETAS_TIPO_CLIENTE)
 
 
 @clientes_bp.route('/eliminar/<int:id>', methods=['POST'])

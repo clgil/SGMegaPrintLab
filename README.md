@@ -945,7 +945,14 @@ Módulos principales:
 
 - **Panel**: órdenes activas, stock bajo, ingresos, gráficos y alertas.
 - **Órdenes**: numeración automática, estados, técnicos, piezas, garantías y reingresos.
-- **Clientes y dispositivos**: historial, clasificación y búsqueda.
+- **Clientes y dispositivos**: historial, clasificación y búsqueda. Tipos de cliente:
+  - `TCP` — Trabajador por Cuenta Propia
+  - `Mypyme` — Micro, pequeña y mediana empresa
+  - `PDL` — Proyecto de Desarrollo Local
+  - `Empresa Estatal`
+  - `CNA` — Cooperativa No Agropecuaria
+  - `CPA` — Cooperativa de Producción Agropecuaria
+  - `Persona natural`
 - **Inventario**: stock, mínimos, movimientos, categorías y proveedores.
 - **Técnicos**: asignación, carga y costo por hora.
 - **Reportes**: ingresos, órdenes, piezas, clientes, gastos y tributos.
