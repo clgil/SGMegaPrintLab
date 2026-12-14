@@ -304,13 +304,22 @@ Este proyecto implementa defensas contra:
 
 ## 📝 Changelog de Seguridad
 
-### v1.9.0 - Purga del historial Git (diciembre 2026)
+### v1.9.1 - Repositorio remoto recreado limpio (14/12/2026)
+
+✅ 52 ramas limpias publicadas en un repositorio nuevo
+✅ Repositorio antiguo eliminado; las 154 refs de PR y los commits antiguos ya no existen
+✅ Verificado desde un clon limpio: 52 ramas, 0 refs/pull y ninguna ruta sensible
+✅ La API responde `422` para los commits antiguos; 0 PRs y 0 issues
+✅ Copias de seguridad y metadatos de los 154 PRs guardados fuera del repositorio
+⚠️ Se perdieron los 154 PRs cerrados/merged (no había issues, releases, forks ni estrellas)
+⚠️ Rotar `SECRET_KEY` y todas las contraseñas que hayan estado expuestas
+
+### v1.9.0 - Purga del historial Git local (diciembre 2026)
 
 ✅ Eliminados del historial local `instance/taller.db`, `cookies.txt` y `server.log`
 ✅ Reescritura completa con `git filter-repo`; copias de seguridad previas fuera del repo
 ✅ Verificado que las rutas ya no aparecen en ningún commit
-⚠️ El remoto de GitHub conserva la historia antigua hasta coordinar un
-   `push --force-with-lease` y la purga de cachés de GitHub
+⚠️ El remoto antiguo conservó la historia hasta que se recreó el repositorio (ver v1.9.1)
 ⚠️ Rotar `SECRET_KEY` y contraseñas que hayan estado expuestas
 
 ### v1.8.0 - Fotos de órdenes (diciembre 2026)

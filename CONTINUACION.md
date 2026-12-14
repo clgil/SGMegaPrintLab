@@ -80,7 +80,7 @@ Se implementó la **Fase 1 — Seguridad y viabilidad** del plan de análisis:
 
 **Resultado de los tests:** `72 passed`. `ruff check .` sin errores.
 
-> ✅ **Estado del repositorio:** Fase 1 en `148e6e6`, Fase 2 en `aff7a1e`, Fase 3 en `c1b6b96`/`961a546`/`31fbddb` y Fase 4 en `e274f11` (rama `fase-1-seguridad`, **sin push**). Hashes posteriores a la purga del historial; ver §9.
+> ✅ **Estado del repositorio:** Fase 1 en `148e6e6`, Fase 2 en `aff7a1e`, Fase 3 en `c1b6b96`/`961a546`/`31fbddb` y Fase 4 en `e274f11` (rama `fase-1-seguridad`, **publicada en GitHub**). Hashes posteriores a la purga del historial; ver §9.
 
 ### 1.5. Fase 5 — Experiencia de usuario y accesibilidad
 
@@ -101,7 +101,7 @@ Se implementó la **Fase 1 — Seguridad y viabilidad** del plan de análisis:
 
 **Resultado de los tests:** `76 passed`. `ruff check .` sin errores.
 
-> ✅ **Estado del repositorio:** Fase 5 en `ba46c75`/`01733e0` (rama `fase-1-seguridad`, **sin push**). Ver §9.
+> ✅ **Estado del repositorio:** Fase 5 en `ba46c75`/`01733e0` (rama `fase-1-seguridad`, **publicada en GitHub**). Ver §9.
 
 ### 1.6. Fase 6 — Recuperación ante desastres
 
@@ -121,7 +121,7 @@ Se implementó la **Fase 1 — Seguridad y viabilidad** del plan de análisis:
 Prueba manual del ciclo completo sobre `/tmp`: se creó un cliente, se respaldó,
 se borró y se restauró; el cliente volvió y se generó un respaldo de seguridad.
 
-> ✅ **Estado del repositorio:** Fase 6 en `567ced8` (rama `fase-1-seguridad`, **sin push**). Ver §9.
+> ✅ **Estado del repositorio:** Fase 6 en `567ced8` (rama `fase-1-seguridad`, **publicada en GitHub**). Ver §9.
 
 ### 1.7. Fotos de recepción y entrega (trabajo local incorporado)
 
@@ -146,10 +146,10 @@ Trabajo que estaba sin commitear de otra sesión, revisado y guardado en
 
 ### 2.1. Obtener el código
 
-Si esta rama se sube al remoto:
+La rama ya está publicada. Para clonar en otro PC:
 
 ```bash
-git clone https://github.com/<usuario>/SGMegaPrintLab.git
+git clone https://github.com/clgil/SGMegaPrintLab.git
 cd SGMegaPrintLab
 git checkout fase-1-seguridad
 ```
@@ -785,7 +785,8 @@ Todo lo previsto se implementó. Ver §1.6 y §3.9. Queda como decisión futura:
 
 ### Deuda inmediata heredada
 
-- [ ] **Purgar el historial de Git** (`git filter-repo`/BFG) porque `taller.db`, `cookies.txt` y `server.log` estuvieron versionados. Rotar `SECRET_KEY` y contraseñas.
+- [x] **Purgar el historial de Git y recrear el remoto** (14/12/2026). Ver §9.1.
+- [ ] **Rotar `SECRET_KEY` y todas las contraseñas** que hayan estado en `instance/taller.db`, `cookies.txt`, `server.log` o commits antiguos. La historia ya no está en GitHub, pero pudo ser clonada mientras el repositorio fue público.
 - [ ] Revisar los cambios locales preexistentes en `static/css/bootstrap.min.css` y `static/js/bootstrap.bundle.min.js` antes de commitear (ya venían modificados; se incluyeron en el commit de Fase 1).
 
 ---
@@ -794,7 +795,7 @@ Todo lo previsto se implementó. Ver §1.6 y §3.9. Queda como decisión futura:
 
 Prompt sugerido al abrir OpenCode en la carpeta del proyecto:
 
-> “Estoy continuando SGMegaPrintLab en la rama `fase-1-seguridad`. Lee `CONTINUACION.md` y `README.md`. Las Fases 1 a 6 ya están aplicadas y los 87 tests pasan. Quiero seguir con la deuda pendiente (purga del historial Git, estilos inline sin `'unsafe-inline'`, alertas externas) o con una nueva fase que yo indique. No rompas CSRF, la máquina de estados, la CSP con nonce, `/healthz`, la accesibilidad, la restauración con reversión ni el flujo de migraciones.”
+> “Estoy continuando SGMegaPrintLab en la rama `fase-1-seguridad`. Lee `CONTINUACION.md` y `README.md`. Las Fases 1 a 6 ya están aplicadas, los 87 tests pasan y el remoto fue recreado limpio. Quiero seguir con la deuda pendiente (rotación de secretos, estilos inline sin `'unsafe-inline'`, alertas externas) o con una nueva fase que yo indique. No rompas CSRF, la máquina de estados, la CSP con nonce, `/healthz`, la accesibilidad, la restauración con reversión ni el flujo de migraciones.”
 
 Comandos rápidos:
 
@@ -847,7 +848,10 @@ flask --app app purge-login-intentos --dias 2
 
 ## 9. Commit y publicación
 
-Las seis fases y el trabajo local de fotos están commiteados **en local**, sin publicar:
+Las seis fases y el trabajo de fotos están commiteados y publicados en el
+repositorio recreado de GitHub:
+`https://github.com/clgil/SGMegaPrintLab`. La rama de trabajo es
+`fase-1-seguridad`; `main` es la rama por defecto.
 
 | Commit | Contenido |
 |---|---|
@@ -860,7 +864,7 @@ Las seis fases y el trabajo local de fotos están commiteados **en local**, sin 
 | `567ced8` | Fase 6: restauración desde CLI con respaldo previo y reversión automática |
 | `14b592c` | Fotos de órdenes, vista antes/después, tema oscuro e iconos Bootstrap |
 
-### 9.1. Purga del historial (14/12/2026)
+### 9.1. Purga del historial y recreación del remoto (14/12/2026)
 
 Se reescribió toda la historia local con `git filter-repo --invert-paths` para
 eliminar:
@@ -869,32 +873,48 @@ eliminar:
 - `taller_impresoras/cookies.txt`
 - `taller_impresoras/server.log`
 
-Consecuencias:
+La primera actualización del remoto (forzar las 52 ramas locales y borrar las
+49 ramas que solo existían en GitHub) dejó un residuo: GitHub conservaba
+**154 refs de pull request** (`refs/pull/*`), 141 de ellas con `cookies.txt`, y
+los commits antiguos seguían respondiendo `200` en la API. Esas referencias no
+se pueden eliminar de forma fiable con `git push`.
 
-- **Todos los hashes cambiaron.** Los hashes citados en documentos anteriores
-  a esta fecha ya no existen; la tabla de arriba usa los nuevos.
-- Verificado con `git log --all --name-only` que ninguna de esas rutas queda
-  en el historial.
-- Copias de seguridad previas (fuera del repositorio):
-  `/home/megakaos/backups-sgmega/SGMegaPrintLab-pre-purga-20261214-094117.bundle`
-  y `...-git-pre-purga-20261214-094117.tar.gz`.
-- `git filter-repo` quitó el remoto `origin`; se volvió a añadir **sin hacer
-  `fetch`** para no reintroducir los objetos antiguos.
-- El historial de GitHub **sigue conteniendo** esos archivos hasta que se
-  coordine un `push --force-with-lease` (o se reescriba el remoto) y GitHub
-  purgue sus cachés. No se hizo `push`.
-- Rotar igualmente `SECRET_KEY` y contraseñas que hayan estado en esos
-  archivos o en commits antiguos.
+Solución final: **recrear el repositorio**.
 
-Para publicar cuando se decida (coordinando antes el remoto, porque la
-historia fue reescrita):
+- Se creó `SGMegaPrintLab-clean`, se subieron las 52 ramas limpias y se fijó
+  `main` como rama por defecto.
+- Se verificó con un clon limpio: 52 ramas, 0 refs de PR y ninguna ruta
+  sensible.
+- Se eliminó el repositorio antiguo y se renombró el nuevo a
+  `SGMegaPrintLab` (misma URL).
+- Fecha de creación del repositorio final: `2026-12-14T16:06:54Z`.
+- Los commits antiguos ya no existen: la API responde `422` para `2e05fac` y
+  `68a5378`.
+- Se perdieron los 154 PRs cerrados/merged y sus comentarios. No había issues,
+  releases, forks ni estrellas. La descripción y las opciones de issues, wiki y
+  proyectos se conservaron.
+
+Copias de seguridad (fuera del repositorio):
+
+- `SGMegaPrintLab-pre-purga-20261214-094117.bundle` (historia local previa).
+- `SGMegaPrintLab-git-pre-purga-20261214-094117.tar.gz` (copia de `.git`).
+- `SGMegaPrintLab-remoto-pre-borrado-20261214.bundle` (255 refs: 100 ramas y
+  154 PRs del remoto antiguo).
+- `SGMegaPrintLab-remoto-pre-borrado-20261214.git` (espejo completo).
+- `repo-metadatos-20261214/` con `repo.json`, `pulls.json` (154 PRs) e
+  `issues.json`.
+
+Publicación normal (ya no hace falta `--force`):
 
 ```bash
 cd SGMegaPrintLab
-git push --force-with-lease origin fase-1-seguridad
+git push origin fase-1-seguridad
 ```
 
-> No se ha hecho `push` a propósito. Antes de publicar, revisa `git diff` de `static/css/bootstrap.min.css` y `static/js/bootstrap.bundle.min.js` (ya venían modificados por el usuario y se incluyeron en el commit de Fase 1).
+> **Rotar `SECRET_KEY` y todas las contraseñas** que hayan estado en
+> `instance/taller.db`, `cookies.txt`, `server.log` o commits antiguos. La
+> historia ya no está en GitHub, pero pudo ser clonada o cacheada mientras el
+> repositorio fue público.
 
 > El `.gitignore` ya excluye `instance/taller.db`, `cookies.txt`, `server.log` y `static/uploads/`. No vuelvas a añadirlos.
 
@@ -902,4 +922,4 @@ git push --force-with-lease origin fase-1-seguridad
 
 ## 10. Resumen en una frase
 
-Las Fases 1 a 6 dejan el sistema **sin CSRF ausente, sin clave secreta pública, sin `admin123`, con inventario transaccional y trazable, máquina de estados, rate limiting persistente, auditoría fiable, CSP con nonce, subidas validadas, respaldos verificados con rotación y CLI, restauración con respaldo previo y reversión automática, fotos de recepción/entrega con vista «antes/después», logging operativo, índices, CI con lint, `/healthz`, diagnóstico y alertas operativas, y una interfaz accesible con salto al contenido, foco visible, errores claros, tema oscuro sin destello y estados vacíos útiles**, respaldado por 87 tests. Pendiente principal: purgar el historial Git, instalar los timers en el servidor y, si se desea, conectar alertas externas.
+Las Fases 1 a 6 dejan el sistema **sin CSRF ausente, sin clave secreta pública, sin `admin123`, con inventario transaccional y trazable, máquina de estados, rate limiting persistente, auditoría fiable, CSP con nonce, subidas validadas, respaldos verificados con rotación y CLI, restauración con respaldo previo y reversión automática, fotos de recepción/entrega con vista «antes/después», logging operativo, índices, CI con lint, `/healthz`, diagnóstico y alertas operativas, y una interfaz accesible con salto al contenido, foco visible, errores claros, tema oscuro sin destello y estados vacíos útiles**, respaldado por 87 tests y publicado en un repositorio recreado sin la historia antigua. Pendiente principal: rotar los secretos que pudieron quedar expuestos, instalar los timers en el servidor y, si se desea, conectar alertas externas.
