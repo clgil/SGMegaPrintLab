@@ -20,8 +20,11 @@
     <!-- Bootstrap Icons local -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/icons/bootstrap-icons.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
-    <!-- Estilos personalizados MegaPrint Lab v2.0 -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}">
+    <!-- Estilos personalizados MegaPrint Lab v2.0.
+         El SW sirve /static/ con CACHE-FIRST: si cambia custom.css, sube
+         el valor de ?v= (y la VERSION de static/sw.js) o los navegadores
+         seguirán mostrando el CSS viejo. -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css', v='20261214-3') }}">
     
     {% block extra_css %}{% endblock %}
 </head>
@@ -447,12 +450,12 @@
     
     <!-- Bootstrap JS local -->
     <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
-    <!-- Utilidades de UX -->
-    <script src="{{ url_for('static', filename='js/utils.js') }}"></script>
+    <!-- Utilidades de UX (?v=: ver la nota sobre caché en el <link> de CSS) -->
+    <script src="{{ url_for('static', filename='js/utils.js', v='20261214-2') }}"></script>
     <!-- Script personalizado MegaPrint Lab v2.0 -->
-    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/app.js', v='20261214-2') }}"></script>
     <!-- PWA: registro del Service Worker + botón "Instalar Aplicación" -->
-    <script src="{{ url_for('static', filename='js/pwa-install.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/pwa-install.js', v='20261214-2') }}"></script>
     
     <!-- Script para navegación móvil (FAB y menú Más opciones) -->
     <script nonce="{{ csp_nonce }}">

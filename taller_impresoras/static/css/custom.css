@@ -2797,6 +2797,22 @@ body:not(.dark-mode) ::-webkit-scrollbar-thumb:hover {
     color: #ffffff;
 }
 
+/* Excepción: un botón claro (.btn-light) dentro de un header oscuro o
+   semántico conserva su texto oscuro. Sin esto, las reglas anteriores
+   pintan su texto e icono de blanco sobre fondo claro y el botón queda
+   ilegible (p. ej. «Ver antes / después» en Fotos del equipo). */
+.card-header a.btn-light {
+    color: var(--gray-900);
+}
+
+.card-header a.btn-light * {
+    color: inherit;
+}
+
+body.dark-mode .card-header a.btn-light {
+    color: var(--gray-100);
+}
+
 /* Complemento del bloque CONTRASTE CARD-HEADER (NO ELIMINAR):
    .bg-light NO es un fondo semantico oscuro: conserva texto claro en
    modo oscuro para mantener contraste sobre el fondo gris-200 de BS. */
@@ -3252,6 +3268,7 @@ body.dark-mode .progress {
 .foto-item {
     position: relative;
     margin: 0;
+    min-width: 0;
     aspect-ratio: 4 / 3;
     overflow: hidden;
     border-radius: var(--radius-md);
@@ -3263,9 +3280,19 @@ body.dark-mode .foto-item {
     background-color: var(--gray-800);
 }
 
+/* El enlace que envuelve la imagen debe ocupar toda la miniatura:
+   sin esto, `height: 100%` de la imagen resuelve contra un <a> inline
+   y la foto se muestra a tamaño natural, desbordando la tarjeta. */
+.foto-item a {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
 .foto-item img {
     width: 100%;
     height: 100%;
+    max-width: 100%;
     object-fit: cover;
     display: block;
     transition: transform var(--transition-base);
