@@ -304,6 +304,15 @@ Este proyecto implementa defensas contra:
 
 ## 📝 Changelog de Seguridad
 
+### v1.7.0 - Fase 6: recuperación ante desastres (diciembre 2026)
+
+✅ `restaurar_backup()` valida el archivo antes de tocar la base activa
+✅ Respaldo automático de seguridad antes de sobrescribir
+✅ Verificación posterior y reversión automática si algo falla
+✅ La web y la CLI comparten la misma lógica (sin implementaciones divergentes)
+✅ `flask restaurar ARCHIVO [--si]` con confirmación y rechazo de `:memory:`
+✅ Pruebas de restauración, archivo inválido y reversión simulada
+
 ### v1.6.0 - Fase 5: accesibilidad y UX (diciembre 2026)
 
 ✅ Eliminado `javascript:history.back()` de la página de error (la CSP bloquea

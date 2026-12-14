@@ -19,9 +19,8 @@ from flask import (Blueprint, current_app, flash, redirect, render_template,
 
 from models import db, Configuracion
 from routes.decorators import rol_requerido
-from services.backup_service import (PREFIJO_AUTO, PREFIJO_BACKUP,
-                                     copiar_sqlite, crear_backup,
-                                     listar_backups, validar_sqlite)
+from services.backup_service import (PREFIJO_BACKUP, crear_backup,
+                                     listar_backups, restaurar_backup)
 
 backup_bp = Blueprint('backup', __name__, template_folder='../templates')
 
@@ -136,33 +135,14 @@ def restaurar():
         archivo.save(ruta_temporal)
 
         try:
-            # 1) Validar el archivo ANTES de tocar la base productiva.
-            valido, mensaje = validar_sqlite(ruta_temporal)
-            if not valido:
-                flash('Respaldo no válido: ' + mensaje, 'danger')
-                return redirect(url_for('backup.index'))
-
-            # 2) Respaldo automático y verificado de la base actual.
-            backup_anterior = crear_backup(
-                db_path, backup_dir, prefijo=PREFIJO_AUTO)
-
-            # 3) Cerrar conexiones ORM y restaurar con la API de backup.
-            db.session.remove()
-            db.engine.dispose()
-            copiar_sqlite(ruta_temporal, db_path)
-            db.engine.dispose()
-
-            # 4) Verificar la base restaurada; si algo salió mal, volver atrás.
-            restaurada_ok, motivo = validar_sqlite(db_path)
-            if not restaurada_ok:
-                db.session.remove()
-                db.engine.dispose()
-                copiar_sqlite(backup_anterior, db_path)
-                db.engine.dispose()
-                flash('La restauración falló la verificación (' + motivo +
-                      '). Se recuperó automáticamente el respaldo previo.',
-                      'danger')
-                return redirect(url_for('backup.index'))
+            # Valida, respalda, copia y revierte si la verificación falla.
+            backup_anterior = restaurar_backup(
+                db_path, ruta_temporal, backup_dir,
+                desconectar=lambda: (db.session.remove(),
+                                     db.engine.dispose()))
+        except (ValueError, RuntimeError) as exc:
+            flash(str(exc), 'danger')
+            return redirect(url_for('backup.index'))
         finally:
             if os.path.exists(ruta_temporal):
                 os.remove(ruta_temporal)

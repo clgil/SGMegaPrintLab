@@ -285,6 +285,17 @@ recientes. Los respaldos manuales no se rotan.
    automáticamente la base anterior
 6. **Reinicie la aplicación** para descartar conexiones cacheadas
 
+También puede restaurar desde la terminal, útil si la interfaz no está
+disponible:
+
+```bash
+cd /ruta/a/SGMegaPrintLab/taller_impresoras
+venv/bin/flask --app app restaurar /ruta/al/respaldo.db --si
+```
+
+Valida el archivo, crea un respaldo automático de la base actual, restaura y
+verifica; si algo falla, revierte sola. **Reinicie la aplicación** al terminar.
+
 > ⚡ **Consejo**: Realice respaldos regularmente, especialmente antes de actualizaciones o en zonas con inestabilidad eléctrica frecuente.
 
 ### Monitoreo y alertas
@@ -410,6 +421,7 @@ Ejecutados desde `taller_impresoras/` con el entorno virtual activado:
 | `flask purge-audit-log --dias N [--si]` | Purga la bitácora de auditoría más antigua a N días (única vía de borrado) |
 | `flask purge-login-intentos --dias N` | Purga intentos de login antiguos (rate limiting) |
 | `flask backup-auto [--retener N] [--directorio RUTA]` | Crea un respaldo verificado y rota los automáticos |
+| `flask restaurar ARCHIVO [--si]` | Restaura desde un `.db` validado, con respaldo previo y reversión automática |
 | `flask diagnostico [--json]` | Comprueba base, disco y último respaldo (exit 1 si falla) |
 | `flask alertas [--dias-contrato N] [--json]` | Stock bajo, contratos por vencer y respaldo viejo (exit 1 si hay alertas) |
 | `flask fix-dates [--dry-run]` | Convierte fechas históricas en texto a tipos date/datetime nativos |

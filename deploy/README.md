@@ -45,6 +45,22 @@ sudo journalctl -u sgmegaprintlab-alertas.service -n 50 --no-pager
 0 7 * * * cd /opt/SGMegaPrintLab/taller_impresoras && venv/bin/flask --app app alertas >> /var/log/sgmegaprintlab-alertas.log 2>&1
 ```
 
+## Recuperación desde consola
+
+Si la interfaz web no está disponible, restaura el último respaldo desde la
+terminal. El comando valida el archivo, crea un respaldo de seguridad de la
+base actual y revierte solo si la restauración no supera la verificación:
+
+```bash
+sudo systemctl stop sgmegaprintlab.service   # si usas un servicio para la app
+cd /opt/SGMegaPrintLab/taller_impresoras
+venv/bin/flask --app app restaurar backup/taller_auto_backup_YYYYMMDD_HHMMSS.db --si
+sudo systemctl start sgmegaprintlab.service
+```
+
+Sin `--si`, pide confirmación interactiva. Después de restaurar, reinicia la
+aplicación para descartar conexiones en caché.
+
 ## Monitoreo HTTP
 
 La aplicación expone `GET /healthz` sin autenticación:

@@ -87,6 +87,56 @@ def crear_backup(db_path, backup_dir, prefijo=PREFIJO_BACKUP, momento=None):
     return os.path.abspath(destino)
 
 
+def restaurar_backup(db_path, archivo, backup_dir, desconectar=None):
+    """Restaura ``archivo`` sobre ``db_path`` de forma segura.
+
+    Pasos:
+    1. Valida el archivo de origen antes de tocar la base activa.
+    2. Crea un respaldo automático verificado de la base actual.
+    3. Copia y verifica la base restaurada.
+    4. Si la verificación falla, revierte al respaldo de seguridad.
+
+    ``desconectar`` es un callable opcional (por ejemplo, para cerrar las
+    conexiones del ORM) que se ejecuta antes de sobrescribir el archivo y
+    después de cada copia.
+
+    Devuelve la ruta del respaldo de seguridad. Lanza ``ValueError`` si el
+    archivo no es válido y ``RuntimeError`` si la restauración no supera la
+    verificación (en ese caso la base queda con el respaldo de seguridad).
+    """
+    if not db_path or not os.path.isfile(db_path):
+        raise ValueError('No se encontró la base de datos activa.')
+
+    valido, mensaje = validar_sqlite(archivo)
+    if not valido:
+        raise ValueError('Respaldo no válido: ' + mensaje)
+
+    seguridad = crear_backup(db_path, backup_dir, prefijo=PREFIJO_AUTO)
+
+    try:
+        if desconectar:
+            desconectar()
+        copiar_sqlite(archivo, db_path)
+    finally:
+        if desconectar:
+            desconectar()
+
+    restaurada_ok, motivo = validar_sqlite(db_path)
+    if not restaurada_ok:
+        try:
+            if desconectar:
+                desconectar()
+            copiar_sqlite(seguridad, db_path)
+        finally:
+            if desconectar:
+                desconectar()
+        raise RuntimeError(
+            'La restauración no superó la verificación (' + motivo +
+            '). Se recuperó automáticamente el respaldo previo.')
+
+    return seguridad
+
+
 def listar_backups(backup_dir, prefijos=PREFIJOS):
     """Lista respaldos ordenados del más reciente al más antiguo."""
     if not os.path.isdir(backup_dir):

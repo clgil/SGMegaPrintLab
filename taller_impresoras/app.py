@@ -529,6 +529,47 @@ def register_cli_commands(app):
             f'✓ Retención {retener}: {len(eliminados)} respaldo(s) '
             'automático(s) antiguo(s) eliminado(s).')
 
+    @app.cli.command('restaurar')
+    @click.argument('archivo', type=click.Path(exists=True, dir_okay=False))
+    @click.option('--si', 'confirmar', is_flag=True,
+                  help='No pedir confirmación (para scripts)')
+    def restaurar_command(archivo, confirmar):
+        """Restaura la base desde un respaldo .db validado.
+
+        Crea un respaldo automático de la base actual antes de sobrescribirla
+        y revierte si la copia restaurada no supera la verificación.
+        """
+        from services.backup_service import restaurar_backup
+
+        database = db.engine.url.database
+        if not database or database == ':memory:':
+            raise click.ClickException(
+                'restaurar requiere una base SQLite en archivo.')
+        db_path = os.path.abspath(database)
+        if not os.path.isfile(db_path):
+            raise click.ClickException(
+                f'No se encontró la base activa: {db_path}')
+
+        archivo = os.path.abspath(archivo)
+        if not confirmar:
+            click.confirm(
+                f'Se reemplazará {db_path} con {archivo}. '
+                'Se creará un respaldo antes. ¿Continuar?', abort=True)
+
+        destino = os.path.join(app.root_path, 'backup')
+        try:
+            seguridad = restaurar_backup(
+                db_path, archivo, destino,
+                desconectar=lambda: (db.session.remove(),
+                                     db.engine.dispose()))
+        except (ValueError, RuntimeError, OSError) as exc:
+            raise click.ClickException(str(exc))
+
+        click.echo(f'✓ Base restaurada y verificada desde {archivo}')
+        click.echo('✓ Respaldo de seguridad: ' + os.path.basename(seguridad))
+        click.echo(
+            'Reinicie la aplicación para descartar conexiones en caché.')
+
     @app.cli.command('diagnostico')
     @click.option('--json', 'como_json', is_flag=True,
                   help='Salida en JSON para monitoreo')

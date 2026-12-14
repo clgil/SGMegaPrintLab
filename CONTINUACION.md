@@ -1,4 +1,4 @@
-# Continuación del proyecto SGMegaPrintLab — Fases 1 a 5
+# Continuación del proyecto SGMegaPrintLab — Fases 1 a 6
 
 > **Fecha:** 10/12/2026
 > **Rama de trabajo:** `fase-1-seguridad`
@@ -102,6 +102,26 @@ Se implementó la **Fase 1 — Seguridad y viabilidad** del plan de análisis:
 **Resultado de los tests:** `76 passed`. `ruff check .` sin errores.
 
 > ✅ **Estado del repositorio:** Fase 5 en `dcf485b`/`2ad07a1` (rama `fase-1-seguridad`, **sin push**). Ver §9.
+
+### 1.6. Fase 6 — Recuperación ante desastres
+
+| # | Tarea | Estado |
+|---|-------|--------|
+| 1 | `restaurar_backup()` en el servicio: validar, respaldar, copiar y revertir | ✅ |
+| 2 | Ruta web de restauración usa la misma lógica del servicio | ✅ |
+| 3 | CLI `flask restaurar ARCHIVO [--si]` con confirmación y códigos de salida | ✅ |
+| 4 | Respaldo de seguridad automático antes de sobrescribir | ✅ |
+| 5 | Reversión automática si la base restaurada no supera la verificación | ✅ |
+| 6 | Pruebas del servicio (restauración, archivo inválido y reversión) | ✅ |
+| 7 | Prueba de la CLI y del guardarraíl para bases en memoria | ✅ |
+| 8 | Documentación de recuperación en README y `deploy/README.md` | ✅ |
+
+**Resultado de los tests:** `87 passed`. `ruff check .` sin errores.
+
+Prueba manual del ciclo completo sobre `/tmp`: se creó un cliente, se respaldó,
+se borró y se restauró; el cliente volvió y se generó un respaldo de seguridad.
+
+> ✅ **Estado del repositorio:** Fase 6 en el commit más reciente (rama `fase-1-seguridad`, **sin push**). Ver §9.
 
 
 ---
@@ -413,6 +433,30 @@ python -m pytest
     `autocapitalize="none"`, `spellcheck="false"` y casilla para mostrar la
     contraseña.
 
+### 3.9. Fase 6 — recuperación ante desastres
+
+- **`services/backup_service.py`**
+  - `restaurar_backup(db_path, archivo, backup_dir, desconectar=None)`:
+    valida el archivo, crea un respaldo automático de la base actual, copia,
+    verifica y revierte al respaldo si la verificación falla.
+  - `desconectar` permite cerrar las conexiones del ORM antes y después de
+    cada copia sin acoplar el servicio a Flask.
+- **`routes/backup.py`**
+  - La restauración web dejó de duplicar los pasos y usa `restaurar_backup()`.
+- **CLI**
+  - `flask restaurar ARCHIVO [--si]`: restaura desde consola aunque la web no
+    esté disponible. Sin `--si` pide confirmación; en scripts se usa `--si`.
+  - Rechaza bases `:memory:` y archivos que no sean SQLite válidos.
+  - Muestra el respaldo de seguridad generado y recuerda reiniciar la app.
+- **Pruebas**
+  - Restauración real sobre archivos temporales.
+  - Archivo inválido rechazado sin tocar la base activa.
+  - Reversión simulada cuando la verificación falla.
+  - Guardarraíl de la CLI para bases en memoria.
+- **Documentación**
+  - README: restauración desde terminal y comando en la tabla.
+  - `deploy/README.md`: recuperación desde consola con la app detenida.
+
 ---
 
 ## 4. Verificación realizada
@@ -463,6 +507,11 @@ Smoke test con base en memoria (`create_app('testing')`):
 | Página de error | Sin `javascript:`; «Volver Atrás» usa listener |
 | Listados vacíos | Icono, explicación y botón de acción |
 | Navegación | `aria-current="page"` en el enlace activo |
+| Restauración web | Usa `restaurar_backup()`; respaldo previo y verificación |
+| `flask restaurar` | Restaura un `.db` válido y crea respaldo de seguridad |
+| `flask restaurar` archivo inválido | Exit 1, mensaje claro y base intacta |
+| `flask restaurar` sin `--si` | Pide confirmación interactiva |
+| Reversión simulada | La base vuelve al estado anterior y se informa el error |
 
 ---
 
@@ -620,6 +669,20 @@ Smoke test con base en memoria (`create_app('testing')`):
   contraste porque el primario ya se usa para enlaces y botones.
 - `prefers-reduced-motion` sigue desactivando animaciones (sin cambios).
 
+### 5.21. Restauración y continuidad
+
+- Toda restauración crea antes un `taller_auto_backup_*.db`; ese archivo es la
+  red de seguridad si la copia elegida estaba corrupta o incompleta.
+- La verificación posterior usa las mismas reglas que el respaldo
+  (`PRAGMA integrity_check` + tablas mínimas). Si falla, se revierte sola.
+- La ruta web y la CLI comparten `restaurar_backup()`: no hay dos
+  implementaciones que puedan divergir.
+- La CLI se niega a operar con bases `:memory:` y exige un archivo real.
+- Tras restaurar hay que **reiniciar la aplicación** para descartar
+  conexiones en caché; la CLI lo recuerda al terminar.
+- Recomendación operativa: detener el servicio antes de restaurar en
+  producción y volver a iniciarlo después.
+
 ---
 
 ## 6. Qué queda pendiente
@@ -657,6 +720,16 @@ Todo lo previsto se implementó. Ver §1.5 y §3.8. Queda como decisión futura:
 - [ ] Evaluar una vista compacta de las tablas en móvil (tarjetas) para
       pantallas muy estrechas.
 
+### Fase 6 — completada ✅
+
+Todo lo previsto se implementó. Ver §1.6 y §3.9. Queda como decisión futura:
+
+- [ ] Probar la restauración desde la CLI sobre una copia real de producción.
+- [ ] Añadir una opción `--directorio` a `flask restaurar` si se usan varias
+      ubicaciones de respaldo.
+- [ ] Programar una verificación periódica de los respaldos existentes
+      (`validar_sqlite`) dentro de `flask diagnostico`.
+
 ### Deuda inmediata heredada
 
 - [ ] **Purgar el historial de Git** (`git filter-repo`/BFG) porque `taller.db`, `cookies.txt` y `server.log` estuvieron versionados. Rotar `SECRET_KEY` y contraseñas.
@@ -668,13 +741,13 @@ Todo lo previsto se implementó. Ver §1.5 y §3.8. Queda como decisión futura:
 
 Prompt sugerido al abrir OpenCode en la carpeta del proyecto:
 
-> “Estoy continuando SGMegaPrintLab en la rama `fase-1-seguridad`. Lee `CONTINUACION.md` y `README.md`. Las Fases 1 a 5 ya están aplicadas y los 76 tests pasan. Quiero seguir con la deuda pendiente (purga del historial Git, estilos inline sin `'unsafe-inline'`, alertas externas) o con una nueva fase que yo indique. No rompas CSRF, la máquina de estados, la CSP con nonce, `/healthz`, la accesibilidad ni el flujo de migraciones.”
+> “Estoy continuando SGMegaPrintLab en la rama `fase-1-seguridad`. Lee `CONTINUACION.md` y `README.md`. Las Fases 1 a 6 ya están aplicadas y los 87 tests pasan. Quiero seguir con la deuda pendiente (purga del historial Git, estilos inline sin `'unsafe-inline'`, alertas externas) o con una nueva fase que yo indique. No rompas CSRF, la máquina de estados, la CSP con nonce, `/healthz`, la accesibilidad, la restauración con reversión ni el flujo de migraciones.”
 
 Comandos rápidos:
 
 ```bash
 cd taller_impresoras
-python -m pytest                 # 76 passed
+python -m pytest                 # 87 passed
 ruff check .                     # lint (E9/F)
 flask --app app db current       # ver revisión Alembic (cabeza: 68a53bb1b75d)
 flask --app app db upgrade       # aplicar pendientes
@@ -682,6 +755,7 @@ flask --app app db check         # comprobar que no faltan migraciones
 flask --app app diagnostico      # salud: base, disco y respaldo
 flask --app app alertas          # stock bajo / contratos / respaldo
 flask --app app backup-auto --retener 30
+flask --app app restaurar backup/taller_auto_backup_XXX.db --si  # recuperación
 flask --app app fix-dates --dry-run
 flask --app app purge-login-intentos --dias 2
 ```
@@ -714,13 +788,13 @@ flask --app app purge-login-intentos --dias 2
 | `taller_impresoras/services/dashboard_service.py` | Métricas y alertas. |
 | `taller_impresoras/static/sw.js` | Service Worker; no cachea HTML privado. |
 | `taller_impresoras/templates/base.html` | Layout, meta CSRF, logout POST. |
-| `taller_impresoras/tests/` | Suite pytest (76 tests). |
+| `taller_impresoras/tests/` | Suite pytest (87 tests). |
 
 ---
 
 ## 9. Commit y publicación
 
-Las cinco fases están commiteadas **en local**, sin publicar:
+Las seis fases están commiteadas **en local**, sin publicar:
 
 | Commit | Contenido |
 |---|---|
@@ -730,6 +804,7 @@ Las cinco fases están commiteadas **en local**, sin publicar:
 | `9838be6` | Fase 4: `/healthz`, `diagnostico`, `alertas`, systemd/cron y tests |
 | `dcf485b` | Fase 5: accesibilidad, salto al contenido, foco, `aria-current`, errores y estados vacíos |
 | `2ad07a1` | Fase 5: nombres de navegación y paginación accesible |
+| (Fase 6) | Restauración desde CLI con respaldo previo y reversión automática |
 
 Para publicar cuando se decida:
 
@@ -746,4 +821,4 @@ git push -u origin fase-1-seguridad
 
 ## 10. Resumen en una frase
 
-Las Fases 1 a 5 dejan el sistema **sin CSRF ausente, sin clave secreta pública, sin `admin123`, con inventario transaccional y trazable, máquina de estados, rate limiting persistente, auditoría fiable, CSP con nonce, subidas validadas, respaldos verificados con rotación y CLI, logging operativo, índices, CI con lint, `/healthz`, diagnóstico y alertas operativas, y una interfaz accesible con salto al contenido, foco visible, errores claros y estados vacíos útiles**, respaldado por 76 tests. Pendiente principal: purgar el historial Git, instalar los timers en el servidor y, si se desea, conectar alertas externas.
+Las Fases 1 a 6 dejan el sistema **sin CSRF ausente, sin clave secreta pública, sin `admin123`, con inventario transaccional y trazable, máquina de estados, rate limiting persistente, auditoría fiable, CSP con nonce, subidas validadas, respaldos verificados con rotación y CLI, restauración con respaldo previo y reversión automática, logging operativo, índices, CI con lint, `/healthz`, diagnóstico y alertas operativas, y una interfaz accesible con salto al contenido, foco visible, errores claros y estados vacíos útiles**, respaldado por 87 tests. Pendiente principal: purgar el historial Git, instalar los timers en el servidor y, si se desea, conectar alertas externas.
