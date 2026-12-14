@@ -178,7 +178,7 @@ DATABASE_URL=sqlite:///taller.db
 - Registro de clientes con clasificación:
   - TCP (Trabajador por Cuenta Propia)
   - Mypyme
-  - PDL (Persona con Derecho a Lucro)
+  - PDL (Proyecto de Desarrollo Local)
   - Empresa Estatal
   - CNA (Cooperativa No Agropecuaria)
   - CPA (Cooperativa de Producción Agropecuaria)
