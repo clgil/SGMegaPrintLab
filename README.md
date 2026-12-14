@@ -321,6 +321,22 @@ de cron de [`deploy/README.md`](deploy/README.md).
   informativos se autocierran.
 - Login con autocompletado del navegador y opción «Mostrar contraseña».
 
+### Fotos de recepción y entrega
+
+Cada orden puede llevar fotos del equipo al recibirlo («antes») y al
+entregarlo («después»):
+
+- Se suben desde el alta, la edición o el detalle de la orden.
+- Se valida el contenido real (PNG, JPG, GIF o WebP), no solo la extensión.
+- Límites: 8 MB por foto, 10 por subida y 30 por tipo.
+- Los archivos se guardan en `static/uploads/ordenes/<id>/` con nombres UUID
+  y **no** se versionan en Git.
+- La vista **«Antes / Después»** (`/ordenes/<id>/presentacion`) sirve para
+  imprimir o preparar contenido de redes sociales.
+
+> Las fotos se sirven como archivos estáticos: cualquiera con la URL exacta
+> puede verlas. No las uses para material sensible.
+
 ---
 
 ## 📁 Estructura del Proyecto
@@ -353,6 +369,7 @@ workspace/
     │   ├── extensions.py    # db, login_manager, migrate (Flask-Migrate)
     │   ├── dashboard_service.py  # Estadísticas del panel
     │   ├── backup_service.py     # Copia/verificación/rotación de respaldos
+    │   ├── fotos_service.py      # Fotos de recepción/entrega de órdenes
     │   ├── health_service.py     # Salud (/healthz) y alertas operativas
     │   └── pdf_service.py   # Generación de PDFs (fpdf2 + DejaVu Sans)
     │

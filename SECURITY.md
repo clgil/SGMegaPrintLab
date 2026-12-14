@@ -304,6 +304,17 @@ Este proyecto implementa defensas contra:
 
 ## 📝 Changelog de Seguridad
 
+### v1.8.0 - Fotos de órdenes (diciembre 2026)
+
+✅ Validación por magic bytes (PNG/JPG/GIF/WebP), no por extensión
+✅ Nombres UUID con extensión canónica; sin rutas controladas por el usuario
+✅ Límites de 8 MB por foto, 10 por subida y 30 por tipo
+✅ Resolución de rutas confinada a `static/uploads` (sin path traversal)
+✅ Borrado de archivos al eliminar la foto o la orden
+✅ `static/uploads/` ignorado por Git
+⚠️ Las fotos se sirven como estáticos: proteger el acceso a la app no impide
+   abrir una URL exacta conocida; no subir material sensible
+
 ### v1.7.0 - Fase 6: recuperación ante desastres (diciembre 2026)
 
 ✅ `restaurar_backup()` valida el archivo antes de tocar la base activa

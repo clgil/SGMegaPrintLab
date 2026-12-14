@@ -1,6 +1,6 @@
 # Continuación del proyecto SGMegaPrintLab — Fases 1 a 6
 
-> **Fecha:** 10/12/2026
+> **Fecha:** 14/12/2026
 > **Rama de trabajo:** `fase-1-seguridad`
 > **Ruta analizada/original:** `/home/megakaos/Descargas/SGMegaPrintLab`
 > **Propósito de este documento:** poder retomar el trabajo desde otro PC con OpenCode sin perder contexto.
@@ -122,6 +122,22 @@ Prueba manual del ciclo completo sobre `/tmp`: se creó un cliente, se respaldó
 se borró y se restauró; el cliente volvió y se generó un respaldo de seguridad.
 
 > ✅ **Estado del repositorio:** Fase 6 en `489e58d` (rama `fase-1-seguridad`, **sin push**). Ver §9.
+
+### 1.7. Fotos de recepción y entrega (trabajo local incorporado)
+
+Trabajo que estaba sin commitear de otra sesión, revisado y guardado en
+`1e2d9a5`:
+
+| # | Tarea | Estado |
+|---|-------|--------|
+| 1 | Modelo `OrdenFoto` (`recepcion`/`entrega`) y migración `3c7e9a1b5d24` | ✅ |
+| 2 | Servicio con validación por magic bytes, límites y nombres UUID | ✅ |
+| 3 | Subida desde alta, edición y detalle; eliminación con su archivo | ✅ |
+| 4 | Vista «Antes / Después» para preparar contenido de redes | ✅ |
+| 5 | Vista previa antes de subir y galería en el detalle | ✅ |
+| 6 | Tema oscuro sin destello inicial y toggle en pantallas sin sesión | ✅ |
+| 7 | Migración de iconos Font Awesome a Bootstrap Icons | ✅ |
+| 8 | Tests de fotos y actualización de la cabeza de migraciones | ✅ |
 
 
 ---
@@ -457,6 +473,37 @@ python -m pytest
   - README: restauración desde terminal y comando en la tabla.
   - `deploy/README.md`: recuperación desde consola con la app detenida.
 
+### 3.10. Fotos de recepción y entrega
+
+- **`models.py`**
+  - `OrdenFoto`: `tipo` (`recepcion`/`entrega`), ruta relativa, descripción,
+    fecha y usuario. Relación con `Orden` en cascada.
+  - `Orden.fotos_recepcion` / `Orden.fotos_entrega` para las plantillas.
+- **`services/fotos_service.py`**
+  - Valida contenido real con `utils.uploads.validar_imagen` (magic bytes).
+  - Nombres UUID y extensión canónica; máximo 10 por subida, 30 por tipo y
+    8 MB por foto.
+  - Rutas resueltas dentro de la carpeta de subidas (sin escapes).
+  - No deja archivos ni carpetas vacías si no se guardó ninguna foto.
+- **`routes/ordenes.py`**
+  - Subida en alta y edición sin bloquear la operación principal; los errores
+    se muestran por flash.
+  - `POST /ordenes/<id>/fotos` y `POST /ordenes/fotos/<id>/eliminar`.
+  - `GET /ordenes/<id>/presentacion`: vista limpia «antes / después».
+  - Al eliminar la orden se borran también sus archivos.
+- **Migración `3c7e9a1b5d24`**
+  - Crea `orden_fotos` e índice `ix_orden_fotos_orden_id`; es idempotente y
+    sucede a `68a53bb1b75d`. Nueva cabeza de Alembic.
+- **Interfaz**
+  - Vista previa local antes de subir, galería y etiquetas por tipo.
+  - Estilos de presentación y de modo oscuro en `custom.css`.
+  - Tema aplicado antes del primer pintado (sin destello) y toggle también
+    en login/registro.
+- **Privacidad**
+  - Los archivos viven en `static/uploads/` (ignorado por Git) y se sirven
+    como estáticos. Los nombres son UUID, pero cualquier persona con la URL
+    exacta puede verlos: no usar esta carpeta para material sensible.
+
 ---
 
 ## 4. Verificación realizada
@@ -512,6 +559,12 @@ Smoke test con base en memoria (`create_app('testing')`):
 | `flask restaurar` archivo inválido | Exit 1, mensaje claro y base intacta |
 | `flask restaurar` sin `--si` | Pide confirmación interactiva |
 | Reversión simulada | La base vuelve al estado anterior y se informa el error |
+| Subir foto PNG válida | 302, registro `OrdenFoto` y archivo guardado |
+| Archivo que no es imagen | Rechazado; no crea registro ni carpeta |
+| Tipo de foto inválido | Rechazado sin tocar la orden |
+| Eliminar foto / orden | Se borran registro y archivo |
+| Vista «Antes / Después» | 200 con ambas secciones y sin nombres reales |
+| Migración de fotos | Cabeza `3c7e9a1b5d24`; `db check` sin pendientes |
 
 ---
 
@@ -749,7 +802,7 @@ Comandos rápidos:
 cd taller_impresoras
 python -m pytest                 # 87 passed
 ruff check .                     # lint (E9/F)
-flask --app app db current       # ver revisión Alembic (cabeza: 68a53bb1b75d)
+flask --app app db current       # ver revisión Alembic (cabeza: 3c7e9a1b5d24)
 flask --app app db upgrade       # aplicar pendientes
 flask --app app db check         # comprobar que no faltan migraciones
 flask --app app diagnostico      # salud: base, disco y respaldo
@@ -794,7 +847,7 @@ flask --app app purge-login-intentos --dias 2
 
 ## 9. Commit y publicación
 
-Las seis fases están commiteadas **en local**, sin publicar:
+Las seis fases y el trabajo local de fotos están commiteados **en local**, sin publicar:
 
 | Commit | Contenido |
 |---|---|
@@ -805,6 +858,7 @@ Las seis fases están commiteadas **en local**, sin publicar:
 | `dcf485b` | Fase 5: accesibilidad, salto al contenido, foco, `aria-current`, errores y estados vacíos |
 | `2ad07a1` | Fase 5: nombres de navegación y paginación accesible |
 | `489e58d` | Fase 6: restauración desde CLI con respaldo previo y reversión automática |
+| `1e2d9a5` | Fotos de órdenes, vista antes/después, tema oscuro e iconos Bootstrap |
 
 Para publicar cuando se decida:
 
@@ -821,4 +875,4 @@ git push -u origin fase-1-seguridad
 
 ## 10. Resumen en una frase
 
-Las Fases 1 a 6 dejan el sistema **sin CSRF ausente, sin clave secreta pública, sin `admin123`, con inventario transaccional y trazable, máquina de estados, rate limiting persistente, auditoría fiable, CSP con nonce, subidas validadas, respaldos verificados con rotación y CLI, restauración con respaldo previo y reversión automática, logging operativo, índices, CI con lint, `/healthz`, diagnóstico y alertas operativas, y una interfaz accesible con salto al contenido, foco visible, errores claros y estados vacíos útiles**, respaldado por 87 tests. Pendiente principal: purgar el historial Git, instalar los timers en el servidor y, si se desea, conectar alertas externas.
+Las Fases 1 a 6 dejan el sistema **sin CSRF ausente, sin clave secreta pública, sin `admin123`, con inventario transaccional y trazable, máquina de estados, rate limiting persistente, auditoría fiable, CSP con nonce, subidas validadas, respaldos verificados con rotación y CLI, restauración con respaldo previo y reversión automática, fotos de recepción/entrega con vista «antes/después», logging operativo, índices, CI con lint, `/healthz`, diagnóstico y alertas operativas, y una interfaz accesible con salto al contenido, foco visible, errores claros, tema oscuro sin destello y estados vacíos útiles**, respaldado por 87 tests. Pendiente principal: purgar el historial Git, instalar los timers en el servidor y, si se desea, conectar alertas externas.
