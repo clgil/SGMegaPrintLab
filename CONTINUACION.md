@@ -121,7 +121,7 @@ Se implementó la **Fase 1 — Seguridad y viabilidad** del plan de análisis:
 Prueba manual del ciclo completo sobre `/tmp`: se creó un cliente, se respaldó,
 se borró y se restauró; el cliente volvió y se generó un respaldo de seguridad.
 
-> ✅ **Estado del repositorio:** Fase 6 en el commit más reciente (rama `fase-1-seguridad`, **sin push**). Ver §9.
+> ✅ **Estado del repositorio:** Fase 6 en `489e58d` (rama `fase-1-seguridad`, **sin push**). Ver §9.
 
 
 ---
@@ -804,7 +804,7 @@ Las seis fases están commiteadas **en local**, sin publicar:
 | `9838be6` | Fase 4: `/healthz`, `diagnostico`, `alertas`, systemd/cron y tests |
 | `dcf485b` | Fase 5: accesibilidad, salto al contenido, foco, `aria-current`, errores y estados vacíos |
 | `2ad07a1` | Fase 5: nombres de navegación y paginación accesible |
-| (Fase 6) | Restauración desde CLI con respaldo previo y reversión automática |
+| `489e58d` | Fase 6: restauración desde CLI con respaldo previo y reversión automática |
 
 Para publicar cuando se decida:
 
