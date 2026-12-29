@@ -37,6 +37,7 @@
                                 <option value="">Seleccione un rol...</option>
                                 <option value="administrador" {% if usuario and usuario.rol == 'administrador' %}selected{% endif %}>Administrador</option>
                                 <option value="tecnico" {% if usuario and usuario.rol == 'tecnico' %}selected{% endif %}>Técnico</option>
+                                <option value="recepcion" {% if usuario and usuario.rol == 'recepcion' %}selected{% endif %}>Recepción</option>
                                 <option value="proveedor" {% if usuario and usuario.rol == 'proveedor' %}selected{% endif %}>Proveedor</option>
                                 <option value="cliente" {% if usuario and usuario.rol == 'cliente' %}selected{% endif %}>Cliente</option>
                             </select>
@@ -53,6 +54,17 @@
                             <div class="form-text">El usuario cliente podrá ver solo sus propias órdenes y dispositivos.</div>
                         </div>
                         
+                        <div class="mb-3" id="tecnicoField" style="display: none;">
+                            <label for="tecnico_id" class="form-label">Ficha de técnico asociada *</label>
+                            <select class="form-select" id="tecnico_id" name="tecnico_id">
+                                <option value="">Seleccione un técnico...</option>
+                                {% for tecnico in tecnicos %}
+                                <option value="{{ tecnico.id }}" {% if usuario and usuario.tecnico_id == tecnico.id %}selected{% endif %}>{{ tecnico.nombre }}{% if tecnico.especialidad %} · {{ tecnico.especialidad }}{% endif %}</option>
+                                {% endfor %}
+                            </select>
+                            <div class="form-text">La cuenta verá únicamente las órdenes asignadas a esta ficha.</div>
+                        </div>
+
                         <div class="mb-3 form-check">
                             <input type="checkbox" class="form-check-input" id="activo" name="activo" {% if not usuario or usuario.activo == 1 %}checked{% endif %}>
                             <label class="form-check-label" for="activo">Usuario Activo</label>
@@ -75,6 +87,8 @@ function toggleClienteField() {
     const rol = document.getElementById('rol').value;
     const clienteField = document.getElementById('clienteField');
     const clienteSelect = document.getElementById('cliente_id');
+    const tecnicoField = document.getElementById('tecnicoField');
+    const tecnicoSelect = document.getElementById('tecnico_id');
     
     if (rol === 'cliente') {
         clienteField.style.display = 'block';
@@ -83,6 +97,14 @@ function toggleClienteField() {
         clienteField.style.display = 'none';
         clienteSelect.required = false;
         clienteSelect.value = '';
+    }
+    if (rol === 'tecnico') {
+        tecnicoField.style.display = 'block';
+        tecnicoSelect.required = true;
+    } else {
+        tecnicoField.style.display = 'none';
+        tecnicoSelect.required = false;
+        tecnicoSelect.value = '';
     }
 }
 

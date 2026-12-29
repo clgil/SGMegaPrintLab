@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+
+{% block title %}Solicitudes de piezas - Inventario{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="mb-1"><i class="bi bi-inbox me-2"></i>Solicitudes de piezas</h1>
+            <p class="text-muted mb-0">Control central de piezas solicitadas por los técnicos para sus órdenes.</p>
+        </div>
+        <a href="{{ url_for('inventario.index') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i> Volver al inventario
+        </a>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="card h-100 border-warning">
+                <div class="card-body">
+                    <div class="small text-muted">Pendientes de reservar</div>
+                    <div class="fs-2 fw-bold">{{ solicitudes_pendientes }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100 border-success">
+                <div class="card-body">
+                    <div class="small text-muted">Reservas activas</div>
+                    <div class="fs-2 fw-bold">{{ reservas_activas }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-12 col-md-5">
+                    <label for="estado" class="form-label">Mostrar</label>
+                    <select id="estado" name="estado" class="form-select">
+                        <option value="activas" {% if estado_seleccionado == 'activas' %}selected{% endif %}>Pendientes y reservadas</option>
+                        <option value="solicitada" {% if estado_seleccionado == 'solicitada' %}selected{% endif %}>Solo pendientes</option>
+                        <option value="reservada" {% if estado_seleccionado == 'reservada' %}selected{% endif %}>Solo reservadas</option>
+                        <option value="todas" {% if estado_seleccionado == 'todas' %}selected{% endif %}>Todo el historial</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-3">
+                    <button class="btn btn-primary w-100" type="submit"><i class="bi bi-funnel me-1"></i> Aplicar filtro</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if registros %}
+    <div class="d-none d-lg-block card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Orden / Cliente</th>
+                        <th>Pieza solicitada</th>
+                        <th>Cantidad</th>
+                        <th>Disponibilidad actual</th>
+                        <th>Solicitada</th>
+                        <th>Estado</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for reserva in registros %}
+                    {% set stock = stock_por_pieza[reserva.pieza_id] %}
+                    <tr>
+                        <td>
+                            <a class="fw-semibold" href="{{ url_for('ordenes.ver', id=reserva.orden_id) }}">{{ reserva.orden.numero_orden }}</a>
+                            <div class="small text-muted">{{ reserva.orden.cliente.nombre }}</div>
+                            <div class="small text-muted">
+                                {% if reserva.orden.dispositivo %}
+                                {{ reserva.orden.dispositivo.marca or '' }} {{ reserva.orden.dispositivo.modelo or '' }}
+                                {% else %}Equipo no especificado{% endif %}
+                            </div>
+                        </td>
+                        <td>
+                            <strong>{{ reserva.pieza.nombre }}</strong>
+                            {% if reserva.pieza.codigo_interno %}<div class="small text-muted">Código: {{ reserva.pieza.codigo_interno }}</div>{% endif %}
+                            {% if reserva.observacion %}<div class="small text-muted text-break">{{ reserva.observacion }}</div>{% endif %}
+                        </td>
+                        <td>{{ '%.3g'|format(reserva.cantidad) }} {{ reserva.pieza.unidad }}</td>
+                        <td>
+                            <div>Físico: <strong>{{ '%.3g'|format(stock.fisico) }}</strong></div>
+                            <div class="small text-muted">Reservado: {{ '%.3g'|format(stock.reservado) }}</div>
+                            <div class="small {% if stock.disponible < reserva.cantidad %}text-danger{% else %}text-success{% endif %}">
+                                Disponible: {{ '%.3g'|format(stock.disponible) }}
+                            </div>
+                        </td>
+                        <td>
+                            {{ reserva.solicitado_en|fecha_hora if reserva.solicitado_en else '—' }}
+                            <div class="small text-muted">{{ reserva.solicitante.nombre if reserva.solicitante else 'Usuario no disponible' }}</div>
+                        </td>
+                        <td>
+                            {% if reserva.estado == 'solicitada' %}
+                            <span class="badge text-bg-warning">Pendiente</span>
+                            {% elif reserva.estado == 'reservada' %}
+                            <span class="badge text-bg-success">Reservada</span>
+                            {% elif reserva.estado == 'consumida' %}
+                            <span class="badge text-bg-primary">Consumida</span>
+                            {% else %}
+                            <span class="badge text-bg-secondary">Liberada</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                                {% if reserva.estado == 'solicitada' %}
+                                <form method="post" action="{{ url_for('inventario.solicitud_reservar', reserva_id=reserva.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button class="btn btn-sm btn-success" type="submit" {% if stock.disponible < reserva.cantidad %}disabled title="No hay stock suficiente"{% endif %}>
+                                        <i class="bi bi-box-seam me-1"></i> Reservar ahora
+                                    </button>
+                                </form>
+                                {% endif %}
+                                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('ordenes.ver', id=reserva.orden_id) }}">Abrir orden</a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="d-lg-none">
+        {% for reserva in registros %}
+        {% set stock = stock_por_pieza[reserva.pieza_id] %}
+        <article class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <div>
+                        <a class="fw-semibold" href="{{ url_for('ordenes.ver', id=reserva.orden_id) }}">{{ reserva.orden.numero_orden }}</a>
+                        <div class="small text-muted">{{ reserva.orden.cliente.nombre }}</div>
+                    </div>
+                    {% if reserva.estado == 'solicitada' %}
+                    <span class="badge text-bg-warning">Pendiente</span>
+                    {% elif reserva.estado == 'reservada' %}
+                    <span class="badge text-bg-success">Reservada</span>
+                    {% elif reserva.estado == 'consumida' %}
+                    <span class="badge text-bg-primary">Consumida</span>
+                    {% else %}
+                    <span class="badge text-bg-secondary">Liberada</span>
+                    {% endif %}
+                </div>
+                <h2 class="h6 mb-2">{{ reserva.pieza.nombre }}</h2>
+                <div class="row g-2 small mb-3">
+                    <div class="col-6"><span class="text-muted">Solicitado</span><br><strong>{{ '%.3g'|format(reserva.cantidad) }} {{ reserva.pieza.unidad }}</strong></div>
+                    <div class="col-6"><span class="text-muted">Disponible ahora</span><br><strong>{{ '%.3g'|format(stock.disponible) }}</strong></div>
+                    <div class="col-6"><span class="text-muted">Stock físico</span><br>{{ '%.3g'|format(stock.fisico) }}</div>
+                    <div class="col-6"><span class="text-muted">Ya reservado</span><br>{{ '%.3g'|format(stock.reservado) }}</div>
+                </div>
+                {% if reserva.observacion %}<p class="small text-muted mb-3">{{ reserva.observacion }}</p>{% endif %}
+                <div class="d-flex flex-wrap gap-2">
+                    {% if reserva.estado == 'solicitada' %}
+                    <form method="post" action="{{ url_for('inventario.solicitud_reservar', reserva_id=reserva.id) }}" class="flex-fill">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-success btn-sm w-100" type="submit" {% if stock.disponible < reserva.cantidad %}disabled{% endif %}>Reservar ahora</button>
+                    </form>
+                    {% endif %}
+                    <a class="btn btn-outline-primary btn-sm flex-fill" href="{{ url_for('ordenes.ver', id=reserva.orden_id) }}">Abrir orden</a>
+                </div>
+            </div>
+        </article>
+        {% else %}
+        <div class="card">
+            <div class="card-body text-center py-5">
+                <i class="bi bi-inbox fs-1 text-muted"></i>
+                <h2 class="h5 mt-3">No hay solicitudes en esta vista</h2>
+                <p class="text-muted mb-0">Cuando un técnico solicite una pieza desde una orden, aparecerá aquí.</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if registros and registros|length >= 300 %}
+    <p class="small text-muted mt-3">Se muestran los 300 registros más recientes. Usa los filtros para acotar el listado.</p>
+    {% elif not registros %}
+    <div class="d-none d-lg-block card">
+        <div class="card-body text-center py-5">
+            <i class="bi bi-inbox fs-1 text-muted"></i>
+            <h2 class="h5 mt-3">No hay solicitudes en esta vista</h2>
+            <p class="text-muted mb-0">Cuando un técnico solicite una pieza desde una orden, aparecerá aquí.</p>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

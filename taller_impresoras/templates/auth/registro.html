@@ -1,74 +1,287 @@
 {% extends "base.html" %}
 
-{% block title %}Registro de Cliente - Taller de Impresoras{% endblock %}
+{% block title %}Crear cuenta · MegaPrint Lab{% endblock %}
 
 {% block content_no_auth %}
-<div class="row justify-content-center">
-    <div class="col-md-6">
-        <div class="card shadow-sm">
-            <div class="card-header bg-success text-white text-center">
-                <h3><i class="bi bi-printer me-2"></i>Registro de Cliente</h3>
-                <small>Complete el formulario para crear su cuenta</small>
+<div class="signup-page">
+    <section class="signup-card" aria-labelledby="signup-title">
+        <header class="signup-card__header">
+            <div class="signup-brand-mark" aria-hidden="true"><i class="bi bi-printer-fill"></i></div>
+            <p class="signup-eyebrow">MEGAPRINT LAB · PORTAL DE CLIENTES</p>
+            <h1 id="signup-title">Crea tu cuenta</h1>
+            <p class="signup-intro">Registra tu negocio o tus datos y solicita acceso para consultar tus equipos y reparaciones.</p>
+        </header>
+
+        <div class="signup-progress" aria-label="Progreso del registro">
+            <div class="signup-progress__meta">
+                <span data-signup-step-label>Paso 1 de 2</span>
+                <span data-signup-step-name>Datos del titular</span>
             </div>
-            <div class="card-body">
-                <form method="POST" action="{{ url_for('auth.registro') }}">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <!-- Datos de acceso -->
-                    <h5 class="text-primary mb-3"><i class="bi bi-clipboard me-2"></i>Datos de Acceso</h5>
-                    
-                    <div class="mb-3">
-                        <label for="usuario" class="form-label">Nombre de Usuario *</label>
-                        <input type="text" class="form-control form-control-lg" id="usuario" name="usuario" required autofocus placeholder="Ej: juanperez">
-                        <div class="form-text">Este será su nombre de usuario para iniciar sesión.</div>
+            <div class="signup-progress__track" role="progressbar" aria-label="Progreso del registro"
+                 aria-valuemin="1" aria-valuemax="2" aria-valuenow="1" data-signup-progress>
+                <span data-signup-progress-fill></span>
+            </div>
+            <ol class="signup-step-markers" aria-hidden="true">
+                <li class="is-current" data-step-marker="0"><span>1</span><small>Tu negocio</small></li>
+                <li data-step-marker="1"><span>2</span><small>Acceso</small></li>
+            </ol>
+        </div>
+
+        <div class="signup-notice" role="note">
+            <i class="bi bi-shield-check" aria-hidden="true"></i>
+            <span>El taller revisará tu solicitud y activará la cuenta cuando confirme tus datos y la vincule con tu ficha de cliente.</span>
+        </div>
+
+        <form method="POST" action="{{ url_for('auth.registro') }}" class="signup-form" data-signup-form novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="signup-stage" data-signup-stage>
+                <section class="signup-panel is-active" data-signup-panel="0" aria-labelledby="signup-business-title">
+                    <div class="signup-panel__heading">
+                        <span class="signup-panel__number">01</span>
+                        <div>
+                            <h2 id="signup-business-title">¿A nombre de quién registramos la cuenta?</h2>
+                            <p>Usaremos estos datos para identificarte en el taller.</p>
+                        </div>
                     </div>
-                    
+
                     <div class="mb-3">
-                        <label for="password" class="form-label">Contraseña *</label>
-                        <input type="password" class="form-control form-control-lg" id="password" name="password" required minlength="4" placeholder="Mínimo 4 caracteres">
+                        <label for="nombre_completo" class="form-label">Razón social o nombre del titular <span aria-hidden="true">*</span></label>
+                        <input type="text" class="form-control form-control-lg" id="nombre_completo" name="nombre_completo"
+                               required minlength="3" maxlength="160" autocomplete="organization"
+                               placeholder="Nombre de la empresa o titular" autofocus>
                     </div>
-                    
+
                     <div class="mb-3">
-                        <label for="password_confirm" class="form-label">Confirmar Contraseña *</label>
-                        <input type="password" class="form-control form-control-lg" id="password_confirm" name="password_confirm" required minlength="4" placeholder="Repita la contraseña">
-                    </div>
-                    
-                    <!-- Datos personales -->
-                    <h5 class="text-primary mb-3 mt-4"><i class="bi bi-person me-2"></i>Datos Personales</h5>
-                    
-                    <div class="mb-3">
-                        <label for="nombre_completo" class="form-label">Nombre Completo *</label>
-                        <input type="text" class="form-control form-control-lg" id="nombre_completo" name="nombre_completo" required placeholder="Su nombre completo o razón social">
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="telefono" class="form-label">Teléfono</label>
-                        <input type="text" class="form-control" id="telefono" name="telefono" placeholder="Ej: 51234567">
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="direccion" class="form-label">Dirección</label>
-                        <textarea class="form-control" id="direccion" name="direccion" rows="2" placeholder="Su dirección completa"></textarea>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="tipo_cliente" class="form-label">Tipo de Cliente</label>
-                        <select class="form-select" id="tipo_cliente" name="tipo_cliente">
-                            <option value="Particular">Particular</option>
-                            <option value="Empresa estatal">Empresa estatal</option>
-                            <option value="Cuentapropista">Cuentapropista</option>
+                        <label for="tipo_cliente" class="form-label">Tipo de cliente</label>
+                        <select class="form-select form-select-lg" id="tipo_cliente" name="tipo_cliente">
+                            <option value="Persona natural">Persona natural</option>
+                            <option value="TCP">TCP — Trabajador por Cuenta Propia</option>
+                            <option value="Mypyme">Mipyme — Micro, pequeña y mediana empresa</option>
+                            <option value="PDL">PDL — Proyecto de Desarrollo Local</option>
+                            <option value="Empresa Estatal">Empresa estatal</option>
+                            <option value="CNA">CNA — Cooperativa No Agropecuaria</option>
+                            <option value="CPA">CPA — Cooperativa de Producción Agropecuaria</option>
                         </select>
                     </div>
-                    
-                    <div class="d-grid gap-2 d-md-flex justify-content-md-between mt-4">
-                        <a href="{{ url_for('auth.login') }}" class="btn btn-secondary">← Volver al Login</a>
-                        <button type="submit" class="btn btn-success btn-lg d-inline-flex align-items-center"><i class="bi bi-check-lg me-2"></i>Registrarse</button>
+
+                    <div class="mb-3">
+                        <label for="telefono" class="form-label">Teléfono de contacto</label>
+                        <input type="tel" class="form-control form-control-lg" id="telefono" name="telefono"
+                               autocomplete="tel" inputmode="tel" maxlength="30" placeholder="Ej.: 51234567">
+                        <div class="form-text">Puedes dejarlo vacío y completarlo más adelante.</div>
                     </div>
-                </form>
+
+                    <div class="mb-3">
+                        <label for="direccion" class="form-label">Dirección</label>
+                        <textarea class="form-control" id="direccion" name="direccion" rows="2" maxlength="240"
+                                  autocomplete="street-address" placeholder="Dirección de la empresa o del titular"></textarea>
+                    </div>
+                </section>
+
+                <section class="signup-panel" data-signup-panel="1" aria-labelledby="signup-access-title" hidden>
+                    <div class="signup-panel__heading">
+                        <span class="signup-panel__number">02</span>
+                        <div>
+                            <h2 id="signup-access-title">Crea tus datos de acceso</h2>
+                            <p>Con ellos entrarás al portal cuando el taller apruebe tu solicitud.</p>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="usuario" class="form-label">Nombre de usuario <span aria-hidden="true">*</span></label>
+                        <input type="text" class="form-control form-control-lg" id="usuario" name="usuario"
+                               required minlength="3" maxlength="40" autocomplete="username"
+                               autocapitalize="none" spellcheck="false" placeholder="Ej.: mipymelaprincipal">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Contraseña <span aria-hidden="true">*</span></label>
+                        <input type="password" class="form-control form-control-lg" id="password" name="password"
+                               required minlength="8" autocomplete="new-password" placeholder="Crea una contraseña segura">
+                        <div class="form-text">Mínimo 8 caracteres, con letras mayúsculas, minúsculas y números.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="password_confirm" class="form-label">Repite la contraseña <span aria-hidden="true">*</span></label>
+                        <input type="password" class="form-control form-control-lg" id="password_confirm" name="password_confirm"
+                               required minlength="8" autocomplete="new-password" aria-describedby="password-confirm-feedback" placeholder="Escribe la misma contraseña">
+                        <div class="invalid-feedback" id="password-confirm-feedback" data-password-feedback>Las contraseñas deben coincidir.</div>
+                    </div>
+
+                    <div class="signup-security-note">
+                        <i class="bi bi-lock" aria-hidden="true"></i>
+                        <span>Tu contraseña se almacena protegida. El taller no necesita conocerla para activar tu cuenta.</span>
+                    </div>
+                </section>
             </div>
-            <div class="card-footer text-muted text-center">
-                <small>¿Ya tiene cuenta? <a href="{{ url_for('auth.login') }}">Inicie sesión aquí</a></small>
+
+            <div class="signup-actions">
+                <a href="{{ url_for('auth.login') }}" class="btn btn-link signup-back-login" data-signup-login>Volver al inicio de sesión</a>
+                <div class="signup-actions__buttons">
+                    <button type="button" class="btn btn-outline-secondary signup-button" data-signup-back hidden>
+                        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Anterior
+                    </button>
+                    <button type="button" class="btn btn-primary signup-button" data-signup-next>
+                        Continuar<i class="bi bi-arrow-right ms-2" aria-hidden="true"></i>
+                    </button>
+                    <button type="submit" class="btn btn-success signup-button" data-signup-submit hidden>
+                        <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Enviar solicitud
+                    </button>
+                </div>
             </div>
-        </div>
-    </div>
+            <p class="signup-live-region visually-hidden" aria-live="polite" data-signup-live>Paso 1 de 2: Datos del titular.</p>
+        </form>
+
+        <footer class="signup-card__footer">
+            ¿Ya tienes una cuenta? <a href="{{ url_for('auth.login') }}">Inicia sesión</a>
+        </footer>
+    </section>
 </div>
+
+<script nonce="{{ csp_nonce }}">
+(function () {
+    const form = document.querySelector('[data-signup-form]');
+    if (!form) return;
+
+    const stage = form.querySelector('[data-signup-stage]');
+    const panels = Array.from(form.querySelectorAll('[data-signup-panel]'));
+    const nextButton = form.querySelector('[data-signup-next]');
+    const backButton = form.querySelector('[data-signup-back]');
+    const submitButton = form.querySelector('[data-signup-submit]');
+    const progress = form.parentElement.querySelector('[data-signup-progress]');
+    const progressFill = form.parentElement.querySelector('[data-signup-progress-fill]');
+    const stepLabel = form.parentElement.querySelector('[data-signup-step-label]');
+    const stepName = form.parentElement.querySelector('[data-signup-step-name]');
+    const liveRegion = form.querySelector('[data-signup-live]');
+    const markers = Array.from(form.parentElement.querySelectorAll('[data-step-marker]'));
+    const password = form.querySelector('#password');
+    const passwordConfirm = form.querySelector('#password_confirm');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let activeStep = 0;
+    let allowSubmit = false;
+    let settleTimer = null;
+
+    function fieldsIn(panel) {
+        return Array.from(panel.querySelectorAll('input, select, textarea'));
+    }
+
+    function firstInvalid(panel) {
+        return fieldsIn(panel).find(function (field) {
+            return !field.disabled && !field.checkValidity();
+        });
+    }
+
+    function focusInvalid(field) {
+        const panel = field.closest('[data-signup-panel]');
+        const targetStep = Number(panel.dataset.signupPanel);
+        if (targetStep !== activeStep) changeStep(targetStep);
+        window.setTimeout(function () {
+            field.focus();
+            field.reportValidity();
+        }, reducedMotion.matches ? 0 : 220);
+    }
+
+    function validatePanel(panel) {
+        const invalid = firstInvalid(panel);
+        if (!invalid) return true;
+        invalid.focus();
+        invalid.reportValidity();
+        return false;
+    }
+
+    function changeStep(nextStep) {
+        if (nextStep === activeStep || !panels[nextStep]) return;
+        const currentPanel = panels[activeStep];
+        const nextPanel = panels[nextStep];
+        const currentHeight = stage.getBoundingClientRect().height;
+
+        if (settleTimer) window.clearTimeout(settleTimer);
+        stage.style.height = currentHeight + 'px';
+        currentPanel.classList.remove('is-active');
+        currentPanel.hidden = true;
+        nextPanel.hidden = false;
+        nextPanel.classList.remove('is-active');
+
+        activeStep = nextStep;
+        const nextHeight = nextPanel.scrollHeight;
+        stepLabel.textContent = 'Paso ' + (activeStep + 1) + ' de 2';
+        stepName.textContent = activeStep === 0 ? 'Datos del titular' : 'Acceso al portal';
+        progress.setAttribute('aria-valuenow', String(activeStep + 1));
+        progress.setAttribute('aria-valuetext', 'Paso ' + (activeStep + 1) + ' de 2');
+        progressFill.style.width = activeStep === 0 ? '50%' : '100%';
+        markers.forEach(function (marker, index) {
+            marker.classList.toggle('is-current', index === activeStep);
+            marker.classList.toggle('is-complete', index < activeStep);
+        });
+        backButton.hidden = activeStep === 0;
+        nextButton.hidden = activeStep !== 0;
+        submitButton.hidden = activeStep !== 1;
+        form.querySelector('[data-signup-login]').hidden = activeStep !== 0;
+        liveRegion.textContent = activeStep === 0
+            ? 'Paso 1 de 2: Datos del titular.'
+            : 'Paso 2 de 2: Datos de acceso.';
+
+        if (reducedMotion.matches) {
+            stage.style.height = 'auto';
+            nextPanel.classList.add('is-active');
+        } else {
+            requestAnimationFrame(function () {
+                stage.style.height = nextHeight + 'px';
+                requestAnimationFrame(function () {
+                    nextPanel.classList.add('is-active');
+                });
+            });
+            settleTimer = window.setTimeout(function () {
+                stage.style.height = 'auto';
+            }, 340);
+        }
+
+        const focusTarget = nextPanel.querySelector('input:not([type="hidden"]), select, textarea');
+        if (focusTarget) window.setTimeout(function () { focusTarget.focus(); }, reducedMotion.matches ? 0 : 180);
+    }
+
+    nextButton.addEventListener('click', function () {
+        if (validatePanel(panels[0])) changeStep(1);
+    });
+
+    backButton.addEventListener('click', function () {
+        changeStep(0);
+    });
+
+    passwordConfirm.addEventListener('input', function () {
+        const matches = password.value === passwordConfirm.value;
+        passwordConfirm.setCustomValidity(matches ? '' : 'Las contraseñas no coinciden.');
+        passwordConfirm.classList.toggle('is-invalid', !matches && passwordConfirm.value.length > 0);
+    });
+    password.addEventListener('input', function () {
+        if (passwordConfirm.value) {
+            const matches = password.value === passwordConfirm.value;
+            passwordConfirm.setCustomValidity(matches ? '' : 'Las contraseñas no coinciden.');
+            passwordConfirm.classList.toggle('is-invalid', !matches);
+        }
+    });
+
+    form.addEventListener('submit', function (event) {
+        if (allowSubmit) {
+            allowSubmit = false;
+            return;
+        }
+        event.preventDefault();
+
+        for (let index = 0; index < panels.length; index += 1) {
+            const invalid = firstInvalid(panels[index]);
+            if (invalid) {
+                focusInvalid(invalid);
+                return;
+            }
+        }
+
+        allowSubmit = true;
+        form.requestSubmit(submitButton);
+    });
+
+    stage.style.height = 'auto';
+})();
+</script>
 {% endblock %}

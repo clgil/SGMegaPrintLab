@@ -30,6 +30,7 @@
     <!-- Listado de clientes -->
     <div class="card">
         <div class="card-body">
+            <div class="d-none d-md-block">
             <div class="table-responsive">
                 <table class="table table-striped table-hover">
                     <thead>
@@ -80,7 +81,40 @@
                     </tbody>
                 </table>
             </div>
-            
+            </div>
+
+            <div class="clients-mobile-list d-md-none" aria-label="Clientes registrados">
+                {% for cliente in clientes.items %}
+                <article class="card clients-mobile-card mb-3">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <h2 class="h6 mb-0">{{ cliente.nombre }}</h2>
+                            <span class="badge text-bg-secondary flex-shrink-0">{{ cliente.tipo_cliente }}</span>
+                        </div>
+                        <dl class="clients-mobile-card__details mb-3">
+                            <div><dt>Teléfono</dt><dd>{{ cliente.telefono or 'No informado' }}</dd></div>
+                            <div><dt>Dirección</dt><dd>{{ cliente.direccion or 'No informada' }}</dd></div>
+                        </dl>
+                        <div class="d-flex gap-2">
+                            <a href="{{ url_for('clientes.editar', id=cliente.id) }}" class="btn btn-primary btn-sm flex-fill">
+                                <i class="bi bi-pencil" aria-hidden="true"></i> Editar
+                            </a>
+                            <form action="{{ url_for('clientes.eliminar', id=cliente.id) }}" method="POST" class="flex-fill delete-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                                    <i class="bi bi-trash" aria-hidden="true"></i> Eliminar
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </article>
+                {% else %}
+                <div class="py-3">
+                    {{ empty_state('people', 'Sin clientes registrados', 'Registre su primer cliente para asociarle dispositivos y órdenes.', url_for('clientes.nuevo'), 'Nuevo cliente') }}
+                </div>
+                {% endfor %}
+            </div>
+
             <!-- Paginación -->
             {% if clientes.pages > 1 %}
             <nav aria-label="Paginación">

@@ -185,6 +185,28 @@
         </div>
 
         <div class="card mb-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="bi bi-shield-check me-1" aria-hidden="true"></i>Garantía de la reparación</h5>
+            </div>
+            <div class="card-body">
+                <div class="row align-items-end g-3">
+                    <div class="col-12 col-md-4">
+                        <label for="garantia_meses" class="form-label">Duración (meses)</label>
+                        <input type="number" class="form-control" id="garantia_meses" name="garantia_meses" min="0" max="60" step="1" value="{{ orden.garantia_meses or 0 }}">
+                        <small class="form-text text-muted">0 = sin garantía. El plazo comienza al entregar el equipo.</small>
+                    </div>
+                    <div class="col-12 col-md-8">
+                        {% if orden.fecha_fin_garantia %}
+                        <p class="mb-2">Vigencia registrada hasta <strong>{{ orden.fecha_fin_garantia|fecha }}</strong> · <strong>{{ 'Vigente' if orden.garantia_vigente else 'Vencida' }}</strong>.</p>
+                        {% else %}
+                        <p class="text-muted mb-2">La fecha de vencimiento se calculará al entregar la orden.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
             <div class="card-header bg-success text-white">
                 <h5 class="mb-0"><i class="bi bi-calculator"></i> Resumen de Costos</h5>
             </div>
@@ -227,7 +249,9 @@
                 <label class="form-label" for="fotos_entrega">Fotos del equipo terminado</label>
                 <input type="file" class="form-control" id="fotos_entrega"
                        name="fotos_entrega" accept="image/png,image/jpeg,image/gif,image/webp"
-                       multiple data-preview-fotos="preview-fotos-entrega">
+                       multiple data-preview-fotos="preview-fotos-entrega"
+                       data-max-files="10" data-max-file-size="8388608" data-max-total-size="33554432">
+                <div class="small text-muted mt-2" data-photo-status="fotos_entrega" aria-live="polite">Puedes seleccionar varias fotos o tomar una con la cámara del teléfono.</div>
                 <small class="text-muted">Hasta 10 fotos por envío (PNG, JPG, GIF o WebP; máx. 8 MB por foto y 32 MB por envío).</small>
                 <div class="fotos-grid mt-3" id="preview-fotos-entrega"></div>
             </div>
@@ -257,7 +281,8 @@ document.getElementById('cliente_id').addEventListener('change', function() {
     dispositivoSelect.innerHTML = '<option value="">Cargando...</option>';
     
     if (clienteId) {
-        fetch(`/api/clientes/${clienteId}/dispositivos`)
+        const urlDispositivos = {{ url_for('ordenes.api_dispositivos', cliente_id=0)|tojson }};
+        fetch(urlDispositivos.replace(/\/0$/, `/${encodeURIComponent(clienteId)}`))
             .then(response => response.json())
             .then(data => {
                 dispositivoSelect.innerHTML = '<option value="">Seleccione un dispositivo...</option>';
@@ -287,7 +312,7 @@ document.getElementById('cliente_id').addEventListener('change', function() {
 
 // Cargar lista de piezas en el dropdown al iniciar
 function cargarPiezasEnDropdown() {
-    fetch('/api/piezas?q=')
+    fetch('{{ url_for('ordenes.api_piezas') }}?q=')
         .then(response => response.json())
         .then(data => {
             todasLasPiezas = data;

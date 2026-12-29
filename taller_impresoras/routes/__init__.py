@@ -10,6 +10,7 @@ from routes.ordenes import ordenes_bp
 from routes.inventario import inventario_bp
 from routes.usuarios import usuarios_bp
 from routes.tecnicos import tecnicos_bp
+from routes.recepcion import recepcion_bp
 from routes.proveedores import proveedores_bp
 from routes.contratos import contratos_bp
 from routes.reportes import reportes_bp
@@ -31,6 +32,7 @@ def register_blueprints(app):
     app.register_blueprint(inventario_bp, url_prefix='/inventario')
     app.register_blueprint(usuarios_bp, url_prefix='/usuarios')
     app.register_blueprint(tecnicos_bp, url_prefix='/tecnicos')
+    app.register_blueprint(recepcion_bp, url_prefix='/recepcion')
     app.register_blueprint(proveedores_bp, url_prefix='/proveedores')
     app.register_blueprint(contratos_bp, url_prefix='/contratos')
     

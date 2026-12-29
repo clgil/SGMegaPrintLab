@@ -3,6 +3,7 @@ Rutas de gestión de clientes para el Sistema de Gestión de Taller de Impresora
 Adaptado a la realidad cubana - Junio 2026
 """
 from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify
+from flask_login import current_user
 from models import db, Cliente
 from routes.decorators import rol_requerido
 
@@ -81,7 +82,7 @@ def index():
 
 
 @clientes_bp.route('/nuevo', methods=['GET', 'POST'])
-@rol_requerido(['administrador'])
+@rol_requerido(['administrador', 'recepcion'])
 def nuevo():
     """Crear nuevo cliente"""
     if request.method == 'POST':
@@ -112,7 +113,7 @@ def nuevo():
         db.session.commit()
         
         flash('Cliente registrado correctamente', 'success')
-        return redirect(url_for('clientes.index'))
+        return redirect(url_for('recepcion.index') if current_user.rol == 'recepcion' else url_for('clientes.index'))
     
     return render_template('clientes/formulario.html', cliente=None, accion='Crear', tipos_cliente=Cliente.TIPOS_CLIENTE_VALIDOS, etiquetas_tipo_cliente=Cliente.ETIQUETAS_TIPO_CLIENTE)
 
@@ -166,7 +167,7 @@ def eliminar(id):
 
 
 @clientes_bp.route('/api/lista')
-@rol_requerido(['administrador', 'tecnico'])
+@rol_requerido(['administrador', 'tecnico', 'recepcion'])
 def api_lista():
     """API para obtener lista de clientes (usada en selects dinámicos)"""
     busqueda = request.args.get('q', '')

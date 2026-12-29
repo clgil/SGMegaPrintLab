@@ -22,11 +22,11 @@ MAX_BYTES_POR_FOTO = 8 * 1024 * 1024  # 8 MB
 def _base_uploads():
     """Carpeta raíz de fotos.
 
-    Por defecto ``static/uploads``; las pruebas pueden apuntar a una carpeta
+    Por defecto ``instance/uploads``; las pruebas pueden apuntar a una carpeta
     temporal con la clave de configuración ``FOTOS_UPLOAD_DIR``.
     """
     return current_app.config.get('FOTOS_UPLOAD_DIR') or os.path.join(
-        current_app.static_folder, 'uploads')
+        current_app.instance_path, 'uploads')
 
 
 def _directorio_orden(orden_id):

@@ -59,8 +59,21 @@ async function confirmarEliminacion(nombreRecurso, identificador) {
 document.addEventListener('DOMContentLoaded', function() {
     const forms = document.querySelectorAll('form');
     forms.forEach(form => {
-        form.addEventListener('submit', function() {
-            const submitBtn = form.querySelector('button[type="submit"]');
+        // Las descargas nativas con token tienen su propio estado de carga:
+        // no sobrescribir su HTML ni deshabilitar el botón aquí.
+        if (form.matches('form[data-backup-download]')) return;
+        form.addEventListener('submit', function(event) {
+            // Conservar el name/value del botón pulsado antes de deshabilitarlo:
+            // un submitter disabled durante el evento queda fuera de FormData.
+            const submitBtn = event.submitter || form.querySelector('button[type="submit"]');
+            if (submitBtn && submitBtn.name) {
+                const hidden = document.createElement('input');
+                hidden.type = 'hidden';
+                hidden.name = submitBtn.name;
+                hidden.value = submitBtn.value;
+                hidden.dataset.submitterValue = 'true';
+                form.appendChild(hidden);
+            }
             if (submitBtn) {
                 submitBtn.disabled = true;
                 submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Procesando...';

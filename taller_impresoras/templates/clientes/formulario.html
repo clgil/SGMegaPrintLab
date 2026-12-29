@@ -8,7 +8,7 @@
         <a href="/">Dashboard</a>
     </div>
     <div class="breadcrumb-item">
-        <a href="/clientes/">Clientes</a>
+        <a href="{{ url_for('recepcion.index') if current_user.rol == 'recepcion' else url_for('clientes.index') }}">{{ 'Recepción' if current_user.rol == 'recepcion' else 'Clientes' }}</a>
     </div>
     <div class="breadcrumb-item active">Nuevo Cliente</div>
 </nav>
@@ -65,7 +65,7 @@
 
                             <!-- Botones -->
                             <div class="col-12 d-flex justify-content-end gap-2 mt-4">
-                                <a href="{{ url_for('clientes.index') }}" class="btn btn-outline-secondary px-4 py-2">Cancelar</a>
+                                <a href="{{ url_for('recepcion.index') if current_user.rol == 'recepcion' else url_for('clientes.index') }}" class="btn btn-outline-secondary px-4 py-2">Cancelar</a>
                                 <button type="submit" class="btn btn-primary px-4 py-2 d-inline-flex align-items-center">
                                     <i class="bi bi-floppy me-2"></i> Guardar
                                 </button>

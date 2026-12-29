@@ -6,8 +6,20 @@
 {% block content %}
 <div class="container-fluid">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1>📦 Inventario de Piezas</h1>
-        <a href="{{ url_for('inventario.nuevo') }}" class="btn btn-primary btn-lg">➕ Nueva Pieza</a>
+        <div>
+            <h1 class="mb-1">📦 Inventario de Piezas</h1>
+            <p class="text-muted mb-0">Existencias físicas, reservas y disponibilidad real.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            {% if current_user.rol == 'administrador' and modulos.reservas_piezas %}
+            <a href="{{ url_for('inventario.solicitudes') }}" class="btn btn-outline-primary">
+                <i class="bi bi-inbox me-1"></i> Solicitudes
+            </a>
+            {% endif %}
+            {% if current_user.rol == 'administrador' %}
+            <a href="{{ url_for('inventario.nuevo') }}" class="btn btn-primary btn-lg">➕ Nueva Pieza</a>
+            {% endif %}
+        </div>
     </div>
     
     <!-- Filtros -->
@@ -41,6 +53,7 @@
     <!-- Listado de piezas -->
     <div class="card">
         <div class="card-body">
+            <div class="d-none d-md-block">
             <div class="table-responsive">
                 <table class="table table-striped table-hover">
                     <thead>
@@ -57,14 +70,15 @@
                     </thead>
                     <tbody>
                         {% for pieza in piezas.items %}
-                        <tr class="{% if pieza.cantidad <= pieza.cantidad_minima %}table-warning{% endif %}">
+                        <tr class="{% if stock_por_pieza[pieza.id].disponible <= pieza.cantidad_minima %}table-warning{% endif %}">
                             <td><strong>{{ pieza.nombre }}</strong></td>
                             <td>{{ pieza.categoria.nombre if pieza.categoria else '-' }}</td>
                             <td class="d-none d-md-table-cell">{{ pieza.codigo_interno or '-' }}</td>
                             <td>
-                                {{ pieza.cantidad }} {{ pieza.unidad }}
-                                {% if pieza.cantidad <= pieza.cantidad_minima %}
-                                    <span class="badge badge-danger">Bajo</span>
+                                <div>{{ '%.3g'|format(stock_por_pieza[pieza.id].fisico) }} {{ pieza.unidad }} físico</div>
+                                <div class="small text-muted">{{ '%.3g'|format(stock_por_pieza[pieza.id].reservado) }} reservado · {{ '%.3g'|format(stock_por_pieza[pieza.id].disponible) }} disponible</div>
+                                {% if stock_por_pieza[pieza.id].disponible <= pieza.cantidad_minima %}
+                                    <span class="badge badge-danger">Disponible bajo</span>
                                 {% endif %}
                             </td>
                             <td class="d-none d-md-table-cell">{{ pieza.cantidad_minima }} {{ pieza.unidad }}</td>
@@ -90,7 +104,49 @@
                     </tbody>
                 </table>
             </div>
-            
+            </div>
+
+            <div class="inventory-mobile-list d-md-none" aria-label="Piezas del inventario">
+                {% for pieza in piezas.items %}
+                <article class="card inventory-mobile-card mb-3 {% if stock_por_pieza[pieza.id].disponible <= pieza.cantidad_minima %}inventory-mobile-card--low{% endif %}">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <div class="min-w-0">
+                                <h2 class="h6 mb-1">{{ pieza.nombre }}</h2>
+                                <div class="small text-muted">{{ pieza.categoria.nombre if pieza.categoria else 'Sin categoría' }}</div>
+                            </div>
+                            {% if stock_por_pieza[pieza.id].disponible <= pieza.cantidad_minima %}
+                            <span class="badge text-bg-danger flex-shrink-0">Disponible bajo</span>
+                            {% else %}
+                            <span class="badge text-bg-success flex-shrink-0">Disponible</span>
+                            {% endif %}
+                        </div>
+                        <div class="inventory-mobile-card__stats">
+                            <div><span>Existencia física</span><strong>{{ stock_por_pieza[pieza.id].fisico }} {{ pieza.unidad }}</strong></div>
+                            <div><span>Reservado</span><strong>{{ stock_por_pieza[pieza.id].reservado }} {{ pieza.unidad }}</strong></div>
+                            <div><span>Disponible</span><strong>{{ stock_por_pieza[pieza.id].disponible }} {{ pieza.unidad }}</strong></div>
+                            <div><span>Precio venta</span><strong>$ {{ "%.2f"|format(pieza.precio_venta) }}</strong></div>
+                            <div><span>Stock mínimo</span><strong>{{ pieza.cantidad_minima }} {{ pieza.unidad }}</strong></div>
+                            {% if pieza.codigo_interno %}<div><span>Código</span><strong>{{ pieza.codigo_interno }}</strong></div>{% endif %}
+                            {% if pieza.proveedor %}<div class="inventory-mobile-card__wide"><span>Proveedor</span><strong>{{ pieza.proveedor }}</strong></div>{% endif %}
+                        </div>
+                        <div class="d-flex gap-2 mt-3">
+                            <a href="{{ url_for('inventario.ver', id=pieza.id) }}" class="btn btn-outline-primary btn-sm flex-fill">
+                                <i class="bi bi-eye" aria-hidden="true"></i> Ver
+                            </a>
+                            <a href="{{ url_for('inventario.editar', id=pieza.id) }}" class="btn btn-primary btn-sm flex-fill">
+                                <i class="bi bi-pencil" aria-hidden="true"></i> Editar
+                            </a>
+                        </div>
+                    </div>
+                </article>
+                {% else %}
+                <div class="py-3">
+                    {{ empty_state('box-seam', 'Sin piezas registradas', 'Aún no hay piezas en el inventario. Registre la primera para controlar entradas y salidas.', url_for('inventario.nuevo') if current_user.rol == 'administrador' else None, 'Nueva pieza') }}
+                </div>
+                {% endfor %}
+            </div>
+
             <!-- Paginación -->
             {% if piezas.pages > 1 %}
             <nav aria-label="Paginación">

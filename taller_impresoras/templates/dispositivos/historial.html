@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "macros.html" import estado_badge %}
+
+{% block title %}Historial del equipo - Taller de Impresoras{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 page-heading">
+        <div>
+            <h1 class="page-title mb-1"><i class="bi bi-clock-history me-2" aria-hidden="true"></i>Historial del equipo</h1>
+            <p class="text-muted mb-0">Expediente de servicios asociados a este dispositivo.</p>
+        </div>
+        <a href="{{ url_for('dispositivos.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver a dispositivos</a>
+    </div>
+
+    <section class="card mb-4" aria-labelledby="device-history-summary">
+        <div class="card-header"><h2 class="h5 mb-0" id="device-history-summary">Identificación del equipo</h2></div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-6 col-lg-3"><span class="small text-muted d-block">Marca</span><strong>{{ dispositivo.marca or 'Sin especificar' }}</strong></div>
+                <div class="col-6 col-lg-3"><span class="small text-muted d-block">Modelo</span><strong>{{ dispositivo.modelo or 'Sin especificar' }}</strong></div>
+                <div class="col-6 col-lg-3"><span class="small text-muted d-block">Número de serie</span><strong>{{ dispositivo.numero_serie or 'No registrado' }}</strong></div>
+                <div class="col-6 col-lg-3"><span class="small text-muted d-block">Cliente</span><strong>{{ dispositivo.cliente.nombre if dispositivo.cliente else 'Sin cliente' }}</strong></div>
+            </div>
+        </div>
+    </section>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <h2 class="h4 mb-0">Órdenes y reparaciones</h2>
+        <span class="badge bg-primary">{{ ordenes|length }} servicio{{ '' if ordenes|length == 1 else 's' }}</span>
+    </div>
+
+    {% if ordenes %}
+    <div class="d-md-none d-grid gap-3">
+        {% for orden in ordenes %}
+        <article class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <strong>{{ orden.numero_orden }}</strong>{{ estado_badge(orden.estado) }}
+                </div>
+                <p class="small text-muted mb-2">Entrada: {{ orden.fecha_entrada|fecha }}{% if orden.fecha_entrega %} · Entrega: {{ orden.fecha_entrega|fecha }}{% endif %}</p>
+                <p class="mb-2"><strong>Problema:</strong> {{ orden.problema_reportado or 'No especificado' }}</p>
+                {% if orden.diagnostico %}<p class="mb-2"><strong>Diagnóstico:</strong> {{ orden.diagnostico }}</p>{% endif %}
+                {% if orden.es_reingreso %}<span class="badge bg-warning text-dark">Reingreso de garantía</span>{% endif %}
+                {% if orden.fecha_fin_garantia %}<p class="small text-muted mt-2 mb-2">Garantía hasta {{ orden.fecha_fin_garantia|fecha }} · {{ 'Vigente' if orden.garantia_vigente else 'Vencida' }}</p>{% endif %}
+                <a class="btn btn-sm btn-outline-primary mt-2" href="{{ url_for('ordenes.ver', id=orden.id) }}">Abrir orden</a>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    <div class="d-none d-md-block table-responsive">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>Orden</th><th>Entrada</th><th>Problema reportado</th><th>Diagnóstico</th><th>Estado</th><th>Garantía</th><th></th></tr></thead>
+            <tbody>
+            {% for orden in ordenes %}
+                <tr>
+                    <td><strong>{{ orden.numero_orden }}</strong>{% if orden.es_reingreso %}<span class="badge bg-warning text-dark ms-1">Reingreso</span>{% endif %}</td>
+                    <td>{{ orden.fecha_entrada|fecha }}</td>
+                    <td>{{ orden.problema_reportado or '—' }}</td>
+                    <td>{{ orden.diagnostico or '—' }}</td>
+                    <td>{{ estado_badge(orden.estado) }}</td>
+                    <td>{% if orden.fecha_fin_garantia %}<span class="badge bg-{{ 'success' if orden.garantia_vigente else 'secondary' }}">{{ 'Vigente' if orden.garantia_vigente else 'Vencida' }}</span><small class="d-block text-muted">{{ orden.fecha_fin_garantia|fecha }}</small>{% else %}—{% endif %}</td>
+                    <td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('ordenes.ver', id=orden.id) }}">Ver orden</a></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="card"><div class="card-body text-center py-5">
+        <i class="bi bi-clipboard2-x display-5 text-muted" aria-hidden="true"></i>
+        <h3 class="h5 mt-3">Todavía no hay reparaciones registradas</h3>
+        <p class="text-muted mb-0">Las órdenes futuras asociadas a este equipo aparecerán aquí automáticamente. No se reconstruyen servicios antiguos que no estén vinculados al dispositivo.</p>
+    </div></div>
+    {% endif %}
+</div>
+{% endblock %}

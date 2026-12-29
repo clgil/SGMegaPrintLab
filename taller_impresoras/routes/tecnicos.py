@@ -10,7 +10,7 @@ tecnicos_bp = Blueprint('tecnicos', __name__, template_folder='../templates')
 
 
 @tecnicos_bp.route('/')
-@rol_requerido(['administrador', 'tecnico'])
+@rol_requerido(['administrador'])
 def index():
     """Listado de técnicos"""
     tecnicos = Tecnico.query.order_by(Tecnico.nombre).all()

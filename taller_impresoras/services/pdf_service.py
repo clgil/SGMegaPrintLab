@@ -369,7 +369,7 @@ class PdfService:
         else:
             pdf.rect(x, y, w, h, style='F')
 
-    def generar_recibo_orden(self, orden, config: dict) -> Optional[io.BytesIO]:
+    def generar_recibo_orden(self, orden, config: dict, historial=None) -> Optional[io.BytesIO]:
         """Genera el PDF del recibo/orden de reparación (documento complejo).
 
         Reemplaza al antiguo generador basado en reportlab. Recrea el mismo
@@ -573,8 +573,29 @@ class PdfService:
                                new_x=XPos.LMARGIN, new_y=YPos.NEXT)
                 pdf.set_y(max(pdf.get_y(), y_notas + min(h_notas, 40)) + 6)
 
+            # === TRAZABILIDAD DE ESTADOS (solo eventos auditados) ===
+            if historial:
+                if pdf.get_y() > 235:
+                    pdf.add_page()
+                pdf.ln(3)
+                self._texto(pdf, 'SEGUIMIENTO DEL SERVICIO', 9, bold=True,
+                            color=RGB_TEXTO)
+                for evento in historial:
+                    fecha_evento = evento['fecha'].strftime('%d/%m/%Y %H:%M')
+                    detalle = (f"{evento['etiqueta']} | {fecha_evento} | "
+                               f"{evento['usuario']}")
+                    if evento.get('estado_anterior'):
+                        detalle += f" (desde {evento['estado_anterior']})"
+                    pdf.set_x(margen)
+                    pdf.set_font(self._fuente(pdf), '', 8)
+                    pdf.set_text_color(*RGB_TEXTO)
+                    pdf.multi_cell(ancho_util, 4.2,
+                                   self._sanitizar(detalle, self._fuente(pdf)),
+                                   new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+                pdf.ln(3)
+
             # === FIRMAS ===
-            if pdf.get_y() > 215:
+            if pdf.get_y() > 245:
                 pdf.add_page()
             pdf.ln(12)
             y_firma = pdf.get_y()

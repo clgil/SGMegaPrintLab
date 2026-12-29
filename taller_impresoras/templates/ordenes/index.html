@@ -5,9 +5,11 @@
 
 {% block content %}
 <div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1>📋 Órdenes de Reparación</h1>
-        <a href="{{ url_for('ordenes.nuevo') }}" class="btn btn-primary btn-lg">➕ Nueva Orden</a>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 page-heading">
+        <h1 class="page-title mb-0"><i class="bi bi-clipboard-check page-title-icon" aria-hidden="true"></i> Órdenes de Reparación</h1>
+        {% if current_user.rol == 'administrador' %}
+        <a href="{{ url_for('ordenes.nuevo') }}" class="btn btn-primary btn-lg"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Nueva Orden</a>
+        {% endif %}
     </div>
     
     <!-- Filtros -->
@@ -42,9 +44,10 @@
     
     <!-- Listado de órdenes -->
     <div class="card">
-        <div class="card-body">
+        <div class="card-body orders-list-card-body">
+            <div class="d-none d-md-block">
             <div class="table-responsive">
-                <table class="table table-striped table-hover">
+                <table class="table table-striped table-hover orders-table">
                     <thead>
                         <tr>
                             <th>Número</th>
@@ -66,10 +69,10 @@
                             <td>{{ estado_badge(orden.estado) }}</td>
                             <td class="d-none d-lg-table-cell">{{ orden.tecnico.nombre if orden.tecnico else '-' }}</td>
                             <td>
-                                <a href="{{ url_for('ordenes.ver', id=orden.id) }}" class="btn btn-sm btn-outline-primary">👁️ Ver</a>
-                                <a href="{{ url_for('ordenes.editar', id=orden.id) }}" class="btn btn-sm btn-outline-secondary">✏️ Editar</a>
-                                <a href="{{ url_for('ordenes.imprimir', id=orden.id) }}" class="btn btn-sm btn-outline-info" target="_blank">🖨️ Imprimir</a>
-                                <a href="{{ url_for('ordenes.descargar', id=orden.id) }}" class="btn btn-sm btn-outline-success">⬇️ Descargar</a>
+                                <a href="{{ url_for('ordenes.ver', id=orden.id) }}" class="btn btn-sm btn-outline-primary order-action" title="Ver orden" aria-label="Ver orden {{ orden.numero_orden }}"><i class="bi bi-eye" aria-hidden="true"></i></a>
+                                <a href="{{ url_for('ordenes.editar', id=orden.id) }}" class="btn btn-sm btn-outline-secondary order-action" title="Editar orden" aria-label="Editar orden {{ orden.numero_orden }}"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                                <a href="{{ url_for('ordenes.imprimir', id=orden.id) }}" class="btn btn-sm btn-outline-info order-action" target="_blank" rel="noopener" title="Imprimir orden" aria-label="Imprimir orden {{ orden.numero_orden }}"><i class="bi bi-printer" aria-hidden="true"></i></a>
+                                <a href="{{ url_for('ordenes.descargar', id=orden.id) }}" class="btn btn-sm btn-outline-success order-action" title="Descargar PDF" aria-label="Descargar PDF de {{ orden.numero_orden }}"><i class="bi bi-download" aria-hidden="true"></i></a>
                             </td>
                         </tr>
                         {% else %}
@@ -85,6 +88,36 @@
                         {% endfor %}
                     </tbody>
                 </table>
+            </div>
+            </div>
+
+            <!-- Presentación móvil: tarjetas legibles en lugar de una tabla comprimida -->
+            <div class="d-md-none orders-mobile-list">
+                {% for orden in ordenes.items %}
+                <article class="order-mobile-card p-3 mb-3">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                        <div>
+                            <div class="order-mobile-card__eyebrow">Orden de servicio</div>
+                            <strong class="order-mobile-card__number">{{ orden.numero_orden }}</strong>
+                        </div>
+                        <div>{{ estado_badge(orden.estado) }}</div>
+                    </div>
+                    <div class="order-mobile-card__meta">
+                        <div><i class="bi bi-person me-2" aria-hidden="true"></i>{{ orden.cliente.nombre if orden.cliente else 'Sin cliente' }}</div>
+                        <div><i class="bi bi-printer me-2" aria-hidden="true"></i>{{ orden.dispositivo.marca + ' ' + orden.dispositivo.modelo if orden.dispositivo and orden.dispositivo.modelo else (orden.dispositivo.marca if orden.dispositivo else 'Sin dispositivo') }}</div>
+                        <div><i class="bi bi-calendar3 me-2" aria-hidden="true"></i>{{ orden.fecha_entrada }}</div>
+                        {% if orden.tecnico %}<div><i class="bi bi-person-gear me-2" aria-hidden="true"></i>{{ orden.tecnico.nombre }}</div>{% endif %}
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mt-3 order-mobile-card__actions">
+                        <a href="{{ url_for('ordenes.ver', id=orden.id) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye me-1" aria-hidden="true"></i>Ver</a>
+                        <a href="{{ url_for('ordenes.editar', id=orden.id) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Editar</a>
+                        <a href="{{ url_for('ordenes.imprimir', id=orden.id) }}" class="btn btn-sm btn-outline-info" target="_blank" rel="noopener"><i class="bi bi-printer me-1" aria-hidden="true"></i>Imprimir</a>
+                        <a href="{{ url_for('ordenes.descargar', id=orden.id) }}" class="btn btn-sm btn-outline-success"><i class="bi bi-download me-1" aria-hidden="true"></i>PDF</a>
+                    </div>
+                </article>
+                {% else %}
+                    {{ empty_state('clipboard-x', 'Sin órdenes registradas', 'No hay órdenes que coincidan con los filtros. Cree la primera para comenzar.', url_for('ordenes.nuevo'), 'Nueva orden') }}
+                {% endfor %}
             </div>
             
             <!-- Paginación -->

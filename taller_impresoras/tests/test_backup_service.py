@@ -1,6 +1,8 @@
 """Pruebas unitarias del servicio de respaldos SQLite."""
 import os
 import sqlite3
+import zipfile
+import json
 from datetime import datetime, timedelta
 
 import pytest
@@ -111,3 +113,85 @@ def test_purgar_no_toca_backups_manuales(tmp_path):
 def test_purgar_rechaza_retencion_invalida(tmp_path):
     with pytest.raises(ValueError):
         backup_service.purgar_backups(str(tmp_path), retener=0)
+
+
+def test_crear_backup_completo_incluye_db_fotos_y_manifiesto(tmp_path):
+    origen = tmp_path / 'origen.db'
+    _crear_db(origen)
+    uploads = tmp_path / 'uploads' / 'ordenes' / '7'
+    uploads.mkdir(parents=True)
+    (uploads / 'recepcion.jpg').write_bytes(b'foto-prueba')
+    destino = tmp_path / 'backups'
+
+    ruta = backup_service.crear_backup_completo(
+        str(origen), str(destino), str(tmp_path / 'uploads'))
+
+    assert os.path.isfile(ruta)
+    with zipfile.ZipFile(ruta) as paquete:
+        assert paquete.testzip() is None
+        assert 'database/taller.db' in paquete.namelist()
+        assert 'uploads/ordenes/7/recepcion.jpg' in paquete.namelist()
+        manifiesto = json.loads(paquete.read('manifest.json'))
+        assert manifiesto['cantidad_archivos_uploads'] == 1
+        assert manifiesto['incluye_uploads'] is True
+
+
+def test_crear_backup_completo_sin_uploads_es_valido(tmp_path):
+    origen = tmp_path / 'origen.db'
+    _crear_db(origen)
+    ruta = backup_service.crear_backup_completo(
+        str(origen), str(tmp_path / 'backups'), str(tmp_path / 'no-existe'))
+    with zipfile.ZipFile(ruta) as paquete:
+        manifiesto = json.loads(paquete.read('manifest.json'))
+        assert manifiesto['cantidad_archivos_uploads'] == 0
+        assert manifiesto['incluye_uploads'] is False
+
+
+def test_restaurar_backup_completo_recupera_db_y_fotos(tmp_path):
+    origen = tmp_path / 'origen.db'
+    _crear_db(origen)
+    con = sqlite3.connect(origen)
+    con.execute('INSERT INTO clientes (id) VALUES (1)')
+    con.commit()
+    con.close()
+
+    uploads_origen = tmp_path / 'uploads_origen' / 'ordenes' / '9'
+    uploads_origen.mkdir(parents=True)
+    (uploads_origen / 'antes.jpg').write_bytes(b'foto-original')
+    paquete = backup_service.crear_backup_completo(
+        str(origen), str(tmp_path / 'paquetes'), str(tmp_path / 'uploads_origen'))
+
+    activa = tmp_path / 'activa.db'
+    _crear_db(activa)
+    con = sqlite3.connect(activa)
+    con.execute('INSERT INTO clientes (id) VALUES (2)')
+    con.commit()
+    con.close()
+    uploads_activos = tmp_path / 'static' / 'uploads'
+    uploads_activos.mkdir(parents=True)
+    (uploads_activos / 'foto-nueva.jpg').write_bytes(b'foto-actual')
+
+    seguridad = backup_service.restaurar_backup_completo(
+        str(activa), paquete, str(tmp_path / 'backups'), str(uploads_activos))
+
+    con = sqlite3.connect(activa)
+    try:
+        assert con.execute('SELECT id FROM clientes').fetchall() == [(1,)]
+    finally:
+        con.close()
+    assert (uploads_activos / 'ordenes' / '9' / 'antes.jpg').read_bytes() == b'foto-original'
+    assert not (uploads_activos / 'foto-nueva.jpg').exists()
+    assert os.path.isfile(seguridad)
+
+
+def test_restaurar_backup_completo_rechaza_path_traversal(tmp_path):
+    archivo = tmp_path / 'malicioso.zip'
+    with zipfile.ZipFile(archivo, 'w') as paquete:
+        paquete.writestr('manifest.json', '{}')
+        paquete.writestr('../escape.txt', 'no permitido')
+    db_activa = tmp_path / 'activa.db'
+    _crear_db(db_activa)
+    with pytest.raises(ValueError, match='ruta no permitida'):
+        backup_service.restaurar_backup_completo(
+            str(db_activa), str(archivo), str(tmp_path / 'backups'),
+            str(tmp_path / 'static' / 'uploads'))

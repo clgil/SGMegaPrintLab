@@ -4,8 +4,8 @@ Adaptado a la realidad cubana - Junio 2026
 
 Módulo exclusivo para administradores
 """
-from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify
-from models import db, Usuario, Cliente
+from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify, current_app
+from models import db, Usuario, Cliente, Tecnico
 from routes.decorators import rol_requerido
 
 usuarios_bp = Blueprint('usuarios', __name__, template_folder='../templates')
@@ -46,6 +46,7 @@ def nuevo():
         password = request.form.get('password')
         rol = request.form.get('rol')
         cliente_id = request.form.get('cliente_id', type=int)
+        tecnico_id = request.form.get('tecnico_id', type=int)
         activo = 1 if request.form.get('activo') else 0
         
         # Validaciones
@@ -62,9 +63,12 @@ def nuevo():
             flash('El nombre de usuario ya está en uso', 'warning')
             return redirect(url_for('usuarios.nuevo'))
         
-        # Si el rol es 'cliente', verificar que se haya seleccionado un cliente
+        # Cada cuenta técnica debe quedar vinculada a su ficha de técnico.
         if rol == 'cliente' and not cliente_id:
             flash('Para un usuario tipo cliente, debe seleccionar un cliente existente', 'warning')
+            return redirect(url_for('usuarios.nuevo'))
+        if rol == 'tecnico' and (not tecnico_id or not Tecnico.query.filter_by(id=tecnico_id, activo=1).first()):
+            flash('Para un usuario técnico, seleccione una ficha de técnico activa.', 'warning')
             return redirect(url_for('usuarios.nuevo'))
         
         usuario = Usuario(
@@ -72,7 +76,8 @@ def nuevo():
             usuario=usuario_nombre,
             rol=rol,
             activo=activo,
-            cliente_id=cliente_id if rol == 'cliente' else None
+            cliente_id=cliente_id if rol == 'cliente' else None,
+            tecnico_id=tecnico_id if rol == 'tecnico' else None
         )
         usuario.set_password(password)
         
@@ -83,10 +88,9 @@ def nuevo():
         return redirect(url_for('usuarios.index'))
     
     clientes = Cliente.query.filter_by(activo=1).order_by(Cliente.nombre).all()
+    tecnicos = Tecnico.query.filter_by(activo=1).order_by(Tecnico.nombre).all()
     return render_template('usuarios/formulario.html', 
-                         usuario=None, 
-                         accion='Crear',
-                         clientes=clientes)
+                         usuario=None, accion='Crear', clientes=clientes, tecnicos=tecnicos)
 
 
 @usuarios_bp.route('/editar/<int:id>', methods=['GET', 'POST'])
@@ -101,6 +105,7 @@ def editar(id):
         password = request.form.get('password')
         rol = request.form.get('rol')
         cliente_id = request.form.get('cliente_id', type=int)
+        tecnico_id = request.form.get('tecnico_id', type=int)
         activo = 1 if request.form.get('activo') else 0
         
         # Validaciones
@@ -118,6 +123,13 @@ def editar(id):
             flash('El nombre de usuario ya está en uso por otro usuario', 'warning')
             return redirect(url_for('usuarios.editar', id=id))
         
+        if rol == 'cliente' and not cliente_id:
+            flash('Para un usuario tipo cliente, debe seleccionar un cliente existente', 'warning')
+            return redirect(url_for('usuarios.editar', id=id))
+        if rol == 'tecnico' and (not tecnico_id or not Tecnico.query.filter_by(id=tecnico_id, activo=1).first()):
+            flash('Para un usuario técnico, seleccione una ficha de técnico activa.', 'warning')
+            return redirect(url_for('usuarios.editar', id=id))
+
         # Actualizar datos
         usuario.nombre = nombre
         usuario.usuario = usuario_nombre
@@ -133,6 +145,7 @@ def editar(id):
             usuario.cliente_id = cliente_id
         else:
             usuario.cliente_id = None
+        usuario.tecnico_id = tecnico_id if rol == 'tecnico' else None
         
         db.session.commit()
         
@@ -140,10 +153,9 @@ def editar(id):
         return redirect(url_for('usuarios.index'))
     
     clientes = Cliente.query.filter_by(activo=1).order_by(Cliente.nombre).all()
+    tecnicos = Tecnico.query.filter_by(activo=1).order_by(Tecnico.nombre).all()
     return render_template('usuarios/formulario.html', 
-                         usuario=usuario, 
-                         accion='Editar',
-                         clientes=clientes)
+                         usuario=usuario, accion='Editar', clientes=clientes, tecnicos=tecnicos)
 
 
 @usuarios_bp.route('/eliminar/<int:id>', methods=['POST'])
@@ -202,3 +214,74 @@ def api_verificar_usuario():
     existe = query.first() is not None
     
     return jsonify({'existe': existe})
+
+
+@usuarios_bp.route('/solicitudes')
+@rol_requerido(['administrador'])
+def solicitudes():
+    """Solicitudes de acceso de clientes pendientes de vinculación."""
+    pendientes = (Usuario.query.filter_by(rol='cliente', activo=0, cliente_id=None)
+                  .filter(Usuario.solicitud_nombre.isnot(None))
+                  .order_by(Usuario.id.asc()).all())
+    clientes = Cliente.query.filter_by(activo=1).order_by(Cliente.nombre).all()
+    return render_template('usuarios/solicitudes.html', pendientes=pendientes, clientes=clientes)
+
+
+@usuarios_bp.route('/solicitudes/<int:id>/aprobar', methods=['POST'])
+@rol_requerido(['administrador'])
+def aprobar_solicitud(id):
+    """Vincula una solicitud a una ficha existente o crea una ficha nueva."""
+    usuario = Usuario.query.filter_by(id=id, rol='cliente', activo=0, cliente_id=None).first_or_404()
+    cliente_id = request.form.get('cliente_id', type=int)
+    crear_nuevo = request.form.get('crear_nuevo') == '1'
+    try:
+        if crear_nuevo:
+            if not usuario.solicitud_nombre:
+                raise ValueError('La solicitud no contiene un nombre válido.')
+            cliente = Cliente(
+                nombre=usuario.solicitud_nombre.strip(),
+                telefono=(usuario.solicitud_telefono or '').strip(),
+                direccion=(usuario.solicitud_direccion or '').strip(),
+                tipo_cliente=usuario.solicitud_tipo_cliente
+                    if Cliente.es_tipo_valido(usuario.solicitud_tipo_cliente) else 'Persona natural',
+                activo=1,
+            )
+            db.session.add(cliente)
+            db.session.flush()
+        else:
+            cliente = db.session.get(Cliente, cliente_id) if cliente_id else None
+            if cliente is None or cliente.activo != 1:
+                raise ValueError('Selecciona una ficha de cliente activa o elige crear una nueva.')
+        # Una ficha no debe quedar vinculada a varias cuentas públicas sin una
+        # decisión explícita del administrador.
+        otra_cuenta = Usuario.query.filter(Usuario.cliente_id == cliente.id, Usuario.id != usuario.id, Usuario.rol == 'cliente', Usuario.activo == 1).first()
+        if otra_cuenta:
+            raise ValueError('Esta ficha ya tiene una cuenta de portal activa.')
+        usuario.cliente_id = cliente.id
+        usuario.activo = 1
+        usuario.nombre = usuario.solicitud_nombre or usuario.nombre
+        usuario.solicitud_nombre = None
+        usuario.solicitud_telefono = None
+        usuario.solicitud_direccion = None
+        usuario.solicitud_tipo_cliente = None
+        db.session.commit()
+        flash(f'Cuenta {usuario.usuario} aprobada y vinculada a {cliente.nombre}.', 'success')
+    except ValueError as exc:
+        db.session.rollback()
+        flash(str(exc), 'warning')
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception('Error al aprobar solicitud de usuario %s', id)
+        flash('No se pudo aprobar la solicitud. No se realizaron cambios.', 'danger')
+    return redirect(url_for('usuarios.solicitudes'))
+
+
+@usuarios_bp.route('/solicitudes/<int:id>/rechazar', methods=['POST'])
+@rol_requerido(['administrador'])
+def rechazar_solicitud(id):
+    """Elimina la cuenta pendiente solicitada; no modifica clientes existentes."""
+    usuario = Usuario.query.filter_by(id=id, rol='cliente', activo=0, cliente_id=None).first_or_404()
+    db.session.delete(usuario)
+    db.session.commit()
+    flash('Solicitud rechazada. No se modificó ninguna ficha de cliente.', 'info')
+    return redirect(url_for('usuarios.solicitudes'))

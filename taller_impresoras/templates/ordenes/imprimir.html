@@ -183,6 +183,25 @@
         </section>
         {% endif %}
 
+        {# --- Trazabilidad de estados registrada --- #}
+        {% if historial_estados %}
+        <section class="seccion-historial">
+            <h2 class="detalle-title">Seguimiento del servicio</h2>
+            <table class="tabla-historial">
+                <thead><tr><th>Etapa</th><th>Fecha y hora</th><th>Responsable</th></tr></thead>
+                <tbody>
+                    {% for evento in historial_estados %}
+                    <tr>
+                        <td><strong>{{ evento.etiqueta }}</strong>{% if evento.estado_anterior %}<small>Desde: {{ evento.estado_anterior }}</small>{% endif %}</td>
+                        <td>{{ evento.fecha.strftime('%d/%m/%Y %H:%M') }}</td>
+                        <td>{{ evento.usuario }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+        {% endif %}
+
         {# --- Firmas --- #}
         <section class="bloque-firmas">
             <div class="firmas-row">

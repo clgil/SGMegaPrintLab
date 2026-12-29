@@ -121,10 +121,38 @@ document.addEventListener('DOMContentLoaded', function() {
 
         input.addEventListener('change', function() {
             limpiar();
-            const archivos = Array.from(input.files || []).filter(function(archivo) {
-                return archivo.type && archivo.type.indexOf('image/') === 0;
+            const archivos = Array.from(input.files || []);
+            const estado = document.querySelector('[data-photo-status="' + input.id + '"]');
+            const maxArchivos = Number(input.dataset.maxFiles || 10);
+            const maxArchivo = Number(input.dataset.maxFileSize || 8388608);
+            const maxTotal = Number(input.dataset.maxTotalSize || 33554432);
+            const total = archivos.reduce(function(suma, archivo) { return suma + archivo.size; }, 0);
+            const invalido = archivos.find(function(archivo) {
+                return !archivo.type || archivo.type.indexOf('image/') !== 0 || archivo.size > maxArchivo;
             });
-            if (!archivos.length) return;
+
+            if (archivos.length > maxArchivos || total > maxTotal || invalido) {
+                input.value = '';
+                if (estado) {
+                    estado.className = 'small text-danger mt-2';
+                    estado.textContent = archivos.length > maxArchivos
+                        ? 'Selecciona como máximo ' + maxArchivos + ' fotos por envío.'
+                        : (total > maxTotal
+                            ? 'El conjunto de fotos supera los 32 MB permitidos por envío.'
+                            : (invalido.size > maxArchivo
+                                ? 'Cada foto debe pesar como máximo 8 MB: ' + invalido.name
+                                : 'Selecciona archivos de imagen válidos.'));
+                }
+                return;
+            }
+            if (!archivos.length) {
+                if (estado) estado.textContent = 'Puedes seleccionar varias fotos o tomar una con la cámara del teléfono.';
+                return;
+            }
+            if (estado) {
+                estado.className = 'small text-success mt-2';
+                estado.textContent = archivos.length + ' foto(s) seleccionada(s) · ' + (total / 1048576).toFixed(1) + ' MB en total.';
+            }
 
             archivos.forEach(function(archivo) {
                 const url = URL.createObjectURL(archivo);
@@ -152,6 +180,63 @@ document.addEventListener('DOMContentLoaded', function() {
         window.addEventListener('pagehide', limpiar);
     });
 
+
+    // Compartir el comprobante PDF: Web Share API con archivo cuando el
+    // navegador lo permite; en escritorio descarga y prepara un correo.
+    document.querySelectorAll('[data-share-order-pdf]').forEach(function(button) {
+        button.addEventListener('click', async function() {
+            if (button.disabled) return;
+            const original = button.innerHTML;
+            button.disabled = true;
+            button.setAttribute('aria-busy', 'true');
+            button.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Preparando PDF...';
+            try {
+                const response = await fetch(button.dataset.pdfUrl, {
+                    credentials: 'same-origin',
+                    headers: { 'Accept': 'application/pdf' }
+                });
+                if (!response.ok) throw new Error('No se pudo generar el PDF (' + response.status + ').');
+                const blob = await response.blob();
+                if (blob.type && blob.type !== 'application/pdf') {
+                    throw new Error('El servidor no devolvió un documento PDF válido.');
+                }
+                const nombre = button.dataset.fileName || 'orden-reparacion.pdf';
+                const archivo = new File([blob], nombre, { type: 'application/pdf' });
+                const asunto = 'Comprobante de reparación ' + (button.dataset.orderNumber || '');
+                const salto = String.fromCharCode(10);
+                const cuerpo = 'Adjunto el comprobante de reparación.' + salto + salto +
+                    'Cliente: ' + (button.dataset.clientName || '') + salto +
+                    'Total: $' + (button.dataset.total || '0.00');
+
+                if (navigator.share && navigator.canShare && navigator.canShare({ files: [archivo] })) {
+                    await navigator.share({ files: [archivo], title: asunto, text: cuerpo });
+                } else {
+                    const url = URL.createObjectURL(blob);
+                    const enlace = document.createElement('a');
+                    enlace.href = url;
+                    enlace.download = nombre;
+                    document.body.appendChild(enlace);
+                    enlace.click();
+                    enlace.remove();
+                    window.setTimeout(function() { URL.revokeObjectURL(url); }, 30000);
+                    const mailto = 'mailto:' + encodeURIComponent(button.dataset.clientEmail || '') +
+                        '?subject=' + encodeURIComponent(asunto) + '&body=' + encodeURIComponent(
+                            cuerpo + salto + salto + 'Adjunta el archivo PDF que acaba de descargarse.');
+                    window.location.href = mailto;
+                }
+            } catch (error) {
+                if (error && error.name !== 'AbortError') {
+                    console.error('Error al compartir el PDF:', error);
+                    window.alert(error.message || 'No se pudo compartir el PDF.');
+                }
+            } finally {
+                button.disabled = false;
+                button.removeAttribute('aria-busy');
+                button.innerHTML = original;
+            }
+        });
+    });
+
     // Confirmación para eliminaciones
     const deleteForms = document.querySelectorAll('.delete-form');
     deleteForms.forEach(function(form) {
@@ -169,6 +254,58 @@ document.addEventListener('DOMContentLoaded', function() {
         input.addEventListener('input', calcularTotalOrden);
     });
     
+    // Descarga integral: el formulario normal mantiene la descarga nativa
+    // (sin cargar el ZIP en memoria). El servidor devuelve una cookie-token
+    // al iniciar la respuesta y la UI restaura el botón sin quedarse girando.
+    document.querySelectorAll('form[data-backup-download]').forEach(function(form) {
+        const button = form.querySelector('[data-backup-download-button]');
+        if (!button) return;
+
+        form.addEventListener('submit', function(event) {
+            if (form.dataset.downloadPending === 'true') {
+                event.preventDefault();
+                return;
+            }
+
+            form.dataset.downloadPending = 'true';
+            const token = window.crypto && typeof window.crypto.randomUUID === 'function'
+                ? window.crypto.randomUUID()
+                : Date.now().toString(36) + '_' + Math.random().toString(36).slice(2);
+            let tokenInput = form.querySelector('input[name="download_token"]');
+            if (!tokenInput) {
+                tokenInput = document.createElement('input');
+                tokenInput.type = 'hidden';
+                tokenInput.name = 'download_token';
+                form.appendChild(tokenInput);
+            }
+            tokenInput.value = token;
+
+            const textoOriginal = button.innerHTML;
+            button.disabled = true;
+            button.setAttribute('aria-busy', 'true');
+            button.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Preparando respaldo...';
+
+            const inicio = Date.now();
+            const maxEspera = 120000;
+            const comprobarRespuesta = window.setInterval(function() {
+                const cookie = document.cookie.split('; ').find(function(par) {
+                    return par.indexOf('backup_download_token=') === 0;
+                });
+                const recibido = cookie ? decodeURIComponent(cookie.split('=').slice(1).join('=')) : '';
+                if (recibido === token || Date.now() - inicio >= maxEspera) {
+                    window.clearInterval(comprobarRespuesta);
+                    if (recibido === token) {
+                        document.cookie = 'backup_download_token=; Max-Age=0; path=/; SameSite=Lax';
+                    }
+                    button.disabled = false;
+                    button.removeAttribute('aria-busy');
+                    button.innerHTML = textoOriginal;
+                    delete form.dataset.downloadPending;
+                }
+            }, 300);
+        });
+    });
+
     // Validación de formularios antes de enviar
     const forms = document.querySelectorAll('form.needs-validation');
     forms.forEach(function(form) {

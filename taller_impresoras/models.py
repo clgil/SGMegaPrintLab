@@ -134,12 +134,21 @@ class Usuario(UserMixin, db.Model):
     activo = db.column_property(
         db.Column(db.Integer, default=1), active_history=True)
     cliente_id = db.Column(db.Integer, db.ForeignKey('clientes.id'), nullable=True)
+    tecnico_id = db.Column(db.Integer, nullable=True, index=True)
+    # Datos temporales de solicitud pública; se conservan hasta aprobación.
+    solicitud_nombre = db.Column(db.Text)
+    solicitud_telefono = db.Column(db.Text)
+    solicitud_direccion = db.Column(db.Text)
+    solicitud_tipo_cliente = db.Column(db.Text)
     
     # Relación con Cliente (solo para usuarios con rol 'cliente')
     cliente = db.relationship('Cliente', backref='usuario')
+    tecnico_asociado = db.relationship(
+        'Tecnico', primaryjoin='Usuario.tecnico_id == Tecnico.id',
+        foreign_keys=[tecnico_id], viewonly=True, uselist=False)
     
     # Roles válidos en el sistema
-    ROLES_VALIDOS = ['administrador', 'tecnico', 'proveedor', 'cliente']
+    ROLES_VALIDOS = ['administrador', 'tecnico', 'recepcion', 'proveedor', 'cliente']
     
     # Mapeo de roles a permisos
     PERMISOS_POR_ROL = {
@@ -149,6 +158,7 @@ class Usuario(UserMixin, db.Model):
                           'gestionar_configuracion', 'gestionar_backup'],
         'tecnico': ['ver_dashboard', 'gestionar_ordenes', 'ver_clientes', 
                     'ver_inventario', 'ver_reportes'],
+        'recepcion': ['ver_dashboard', 'gestionar_ordenes', 'ver_clientes', 'ver_dispositivos'],
         'proveedor': ['ver_dashboard', 'ver_ordenes', 'gestionar_productos'],
         'cliente': ['ver_dashboard', 'ver_ordenes_propias', 'ver_dispositivos_propios']
     }
@@ -307,6 +317,7 @@ class Pieza(db.Model):
     # Relaciones
     movimientos = db.relationship('MovimientoInventario', backref='pieza', lazy=True)
     orden_piezas = db.relationship('OrdenPieza', back_populates='pieza_rel', lazy=True)
+    reservas = db.relationship('ReservaPieza', back_populates='pieza', lazy=True)
     
     def __repr__(self):
         return f'<Pieza {self.nombre}>'
@@ -369,9 +380,15 @@ class Orden(db.Model):
     # Relaciones
     piezas_usadas = db.relationship('OrdenPieza', backref='orden', lazy=True, cascade='all, delete-orphan')
     notas = db.relationship('OrdenNota', backref='orden', lazy=True, order_by='OrdenNota.fecha_hora.desc()', cascade='all, delete-orphan')
+    presupuestos = db.relationship('Presupuesto', back_populates='orden', lazy=True,
+                                    cascade='all, delete-orphan',
+                                    order_by='Presupuesto.version.desc()')
     fotos = db.relationship('OrdenFoto', back_populates='orden', lazy=True,
                             order_by='OrdenFoto.fecha_subida',
                             cascade='all, delete-orphan')
+    reservas_piezas = db.relationship('ReservaPieza', back_populates='orden', lazy=True,
+                                      order_by='ReservaPieza.solicitado_en.desc()',
+                                      cascade='all, delete-orphan')
     orden_original = db.relationship('Orden', remote_side=[id], backref='reingresos')
     
     def __repr__(self):
@@ -429,6 +446,90 @@ class Orden(db.Model):
         return [foto for foto in self.fotos if foto.tipo == 'entrega']
 
 
+class PagoOrden(db.Model):
+    """Cobro recibido por una orden; los anulados se conservan como historial."""
+    __tablename__ = 'pagos_orden'
+
+    METODOS = ('efectivo', 'transferencia', 'tarjeta', 'otro')
+    ESTADOS = ('activo', 'anulado')
+
+    id = db.Column(db.Integer, primary_key=True)
+    orden_id = db.Column(db.Integer, db.ForeignKey('ordenes.id'), nullable=False, index=True)
+    presupuesto_id = db.Column(db.Integer, db.ForeignKey('presupuestos.id'), index=True)
+    monto = db.Column(db.Numeric(12, 2), nullable=False)
+    moneda = db.Column(db.Text, nullable=False)
+    metodo = db.Column(db.Text, nullable=False)
+    referencia = db.Column(db.Text)
+    recibido_en = db.Column(db.DateTime, nullable=False, default=datetime.now, index=True)
+    recibido_por_id = db.Column(db.Integer, db.ForeignKey('usuarios.id'))
+    estado = db.Column(db.Text, nullable=False, default='activo', index=True)
+    anulado_en = db.Column(db.DateTime)
+    anulado_por_id = db.Column(db.Integer, db.ForeignKey('usuarios.id'))
+    motivo_anulacion = db.Column(db.Text)
+
+    orden = db.relationship('Orden', backref=db.backref('pagos', lazy=True,
+                                order_by='PagoOrden.recibido_en.desc()'))
+    presupuesto = db.relationship('Presupuesto')
+    receptor = db.relationship('Usuario', foreign_keys=[recibido_por_id])
+    anulador = db.relationship('Usuario', foreign_keys=[anulado_por_id])
+
+    def __repr__(self):
+        return f'<PagoOrden {self.id} {self.moneda} {self.monto} {self.estado}>'
+
+
+class Presupuesto(db.Model):
+    """Versión inmutable de presupuesto y evidencia de decisión del cliente."""
+    __tablename__ = 'presupuestos'
+
+    ESTADOS = ('pendiente', 'aprobado', 'rechazado', 'sustituido')
+    METODOS_RESPUESTA = ('presencial', 'telefono', 'whatsapp', 'correo', 'otro')
+
+    id = db.Column(db.Integer, primary_key=True)
+    orden_id = db.Column(db.Integer, db.ForeignKey('ordenes.id'), nullable=False,
+                         index=True)
+    version = db.Column(db.Integer, nullable=False)
+    estado = db.Column(db.Text, nullable=False, default='pendiente', index=True)
+    moneda = db.Column(db.Text, nullable=False, default='CUP')
+    subtotal = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    descuento = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    impuesto_porcentaje = db.Column(db.Numeric(5, 2), nullable=False, default=0)
+    impuesto_monto = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    total = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    validez_hasta = db.Column(db.Date)
+    observaciones = db.Column(db.Text)
+    creado_en = db.Column(db.DateTime, nullable=False, default=datetime.now)
+    creado_por_id = db.Column(db.Integer, db.ForeignKey('usuarios.id'))
+    respondido_en = db.Column(db.DateTime)
+    nombre_quien_responde = db.Column(db.Text)
+    metodo_respuesta = db.Column(db.Text)
+    evidencia_respuesta = db.Column(db.Text)
+
+    orden = db.relationship('Orden', back_populates='presupuestos')
+    creador = db.relationship('Usuario', foreign_keys=[creado_por_id])
+    items = db.relationship('PresupuestoItem', back_populates='presupuesto',
+                            cascade='all, delete-orphan', order_by='PresupuestoItem.id')
+
+    __table_args__ = (
+        db.UniqueConstraint('orden_id', 'version', name='uq_presupuesto_orden_version'),
+    )
+
+
+class PresupuestoItem(db.Model):
+    """Línea de presupuesto: conserva descripción y precio aunque cambie inventario."""
+    __tablename__ = 'presupuesto_items'
+
+    id = db.Column(db.Integer, primary_key=True)
+    presupuesto_id = db.Column(db.Integer, db.ForeignKey('presupuestos.id'),
+                               nullable=False, index=True)
+    tipo = db.Column(db.Text, nullable=False, default='servicio')
+    descripcion = db.Column(db.Text, nullable=False)
+    cantidad = db.Column(db.Numeric(12, 3), nullable=False, default=1)
+    precio_unitario = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    importe = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+
+    presupuesto = db.relationship('Presupuesto', back_populates='items')
+
+
 class OrdenPieza(db.Model):
     """Tabla intermedia: piezas usadas en una orden"""
     __tablename__ = 'orden_piezas'
@@ -453,8 +554,8 @@ class OrdenFoto(db.Model):
 
     Permiten documentar el «antes» (cómo llega el equipo) y el «después»
     (cómo se entrega) para historial interno y contenido de redes sociales.
-    El archivo se guarda en ``static/uploads/ordenes/<orden_id>/`` y aquí
-    solo se conserva la ruta relativa a ``static/``.
+    El archivo se guarda fuera de ``static/`` en ``instance/uploads/ordenes/<orden_id>/``
+    y aquí solo se conserva la ruta relativa al almacenamiento privado.
     """
     __tablename__ = 'orden_fotos'
 
@@ -482,6 +583,34 @@ class OrdenFoto(db.Model):
 
     def __repr__(self):
         return f'<OrdenFoto Orden:{self.orden_id} tipo:{self.tipo}>'
+
+
+class ReservaPieza(db.Model):
+    """Solicitud/reserva de una pieza para una orden sin descontar stock al reservar."""
+    __tablename__ = 'reservas_piezas'
+
+    ESTADOS = ('solicitada', 'reservada', 'consumida', 'liberada')
+
+    id = db.Column(db.Integer, primary_key=True)
+    orden_id = db.Column(db.Integer, db.ForeignKey('ordenes.id'), nullable=False, index=True)
+    pieza_id = db.Column(db.Integer, db.ForeignKey('piezas.id'), nullable=False, index=True)
+    cantidad = db.Column(db.Float, nullable=False)
+    estado = db.Column(db.Text, nullable=False, default='solicitada', index=True)
+    observacion = db.Column(db.Text)
+    solicitado_en = db.Column(db.DateTime, nullable=False, default=datetime.now, index=True)
+    solicitado_por_id = db.Column(db.Integer, db.ForeignKey('usuarios.id'))
+    reservado_en = db.Column(db.DateTime)
+    consumido_en = db.Column(db.DateTime)
+    liberado_en = db.Column(db.DateTime)
+    actualizado_por_id = db.Column(db.Integer, db.ForeignKey('usuarios.id'))
+
+    orden = db.relationship('Orden', back_populates='reservas_piezas')
+    pieza = db.relationship('Pieza', back_populates='reservas')
+    solicitante = db.relationship('Usuario', foreign_keys=[solicitado_por_id])
+    actualizador = db.relationship('Usuario', foreign_keys=[actualizado_por_id])
+
+    def __repr__(self):
+        return f'<ReservaPieza {self.id} pieza={self.pieza_id} x {self.cantidad} {self.estado}>'
 
 
 class MovimientoInventario(db.Model):
@@ -718,7 +847,7 @@ class AuditLog(db.Model):
 MODELOS_AUDITADOS = (
     'Orden', 'Pieza', 'MovimientoInventario', 'OrdenPieza', 'Gasto',
     'Proveedor', 'Cliente', 'Dispositivo', 'Tecnico', 'Contrato',
-    'Configuracion', 'Usuario', 'OrdenNota',
+    'Configuracion', 'Usuario', 'OrdenNota', 'Presupuesto', 'PresupuestoItem', 'PagoOrden', 'ReservaPieza',
 )
 
 # Campos que NUNCA se copian al log (material de autenticación).

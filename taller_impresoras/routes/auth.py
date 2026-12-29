@@ -3,6 +3,7 @@ Rutas de autenticación para el Sistema de Gestión de Taller de Impresoras
 Adaptado a la realidad cubana - Junio 2026
 """
 import re
+import logging
 from urllib.parse import urlsplit
 
 from flask import (Blueprint, current_app, flash, redirect, render_template,
@@ -15,6 +16,9 @@ from services.rate_limit_service import (
     registrar_fallo as _registrar_fallo,
     limpiar_intentos as _limpiar_intentos,
 )
+
+logger = logging.getLogger(__name__)
+
 
 auth_bp = Blueprint('auth', __name__, template_folder='../templates')
 
@@ -104,7 +108,9 @@ def login():
 
 @auth_bp.route('/registro', methods=['GET', 'POST'])
 def registro():
-    """Formulario de registro de nuevos clientes con validación robusta"""
+    """Formulario de solicitud de acceso para nuevos clientes."""
+    if current_user.is_authenticated:
+        return redirect(url_for('dashboard'))
     if request.method == 'POST':
         usuario_nombre = request.form.get('usuario')
         password = request.form.get('password')
@@ -112,7 +118,10 @@ def registro():
         nombre_completo = request.form.get('nombre_completo')
         telefono = request.form.get('telefono')
         direccion = request.form.get('direccion')
-        tipo_cliente = request.form.get('tipo_cliente')
+        tipo_cliente = request.form.get('tipo_cliente') or 'Persona natural'
+        if not Cliente.es_tipo_valido(tipo_cliente):
+            flash('El tipo de cliente seleccionado no es válido.', 'warning')
+            return redirect(url_for('auth.registro'))
         
         # Validar nombre de usuario
         valido_usuario, msg_usuario = UsernameValidator.validar(usuario_nombre)
@@ -154,34 +163,30 @@ def registro():
             return redirect(url_for('auth.registro'))
         
         try:
-            # Crear el cliente primero
-            cliente = Cliente(
-                nombre=nombre_completo,
-                telefono=telefono or '',
-                direccion=direccion or '',
-                tipo_cliente=tipo_cliente or 'Persona natural',
-                activo=1
-            )
-            db.session.add(cliente)
-            db.session.flush()  # Para obtener el ID del cliente
-            
-            # Crear el usuario vinculado al cliente
+            # La cuenta queda pendiente: nunca se crea ni se vincula automáticamente
+            # una ficha de cliente a partir de datos autodeclarados. El taller
+            # aprobará y vinculará la cuenta desde el panel de solicitudes.
             nuevo_usuario = Usuario(
                 nombre=nombre_completo,
                 usuario=usuario_nombre,
                 rol='cliente',
-                activo=1,
-                cliente_id=cliente.id
+                activo=0,
+                cliente_id=None,
+                solicitud_nombre=nombre_completo.strip(),
+                solicitud_telefono=(telefono or '').strip(),
+                solicitud_direccion=(direccion or '').strip(),
+                solicitud_tipo_cliente=tipo_cliente,
             )
             nuevo_usuario.set_password(password)
             db.session.add(nuevo_usuario)
             db.session.commit()
-            
-            flash('Registro completado exitosamente. Ahora puede iniciar sesión.', 'success')
+
+            flash('Solicitud recibida. El taller revisará tus datos y activará el acceso cuando vincule tu cuenta con su ficha de cliente.', 'success')
             return redirect(url_for('auth.login'))
-        except Exception as e:
+        except Exception:
             db.session.rollback()
-            flash(f'Error al registrar usuario: {str(e)}', 'danger')
+            logger.exception('Error interno durante el registro de un usuario')
+            flash('No se pudo enviar la solicitud. Revise los datos e inténtelo nuevamente.', 'danger')
             return redirect(url_for('auth.registro'))
     
     password_requirements = PasswordValidator.get_requirements()
@@ -230,9 +235,10 @@ def cambiar_password():
             db.session.commit()
             flash('✓ Contraseña cambiada correctamente', 'success')
             return redirect(url_for('dashboard'))
-        except Exception as e:
+        except Exception:
             db.session.rollback()
-            flash(f'Error al cambiar contraseña: {str(e)}', 'danger')
+            logger.exception('Error interno al cambiar la contraseña del usuario %s', current_user.get_id())
+            flash('No se pudo cambiar la contraseña. Inténtelo nuevamente.', 'danger')
             return redirect(url_for('auth.cambiar_password'))
     
     password_requirements = PasswordValidator.get_requirements()

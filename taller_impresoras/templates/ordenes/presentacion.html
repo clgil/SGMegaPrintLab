@@ -78,7 +78,7 @@
             <div class="fotos-grid">
                 {% for foto in fotos %}
                 <figure class="foto-item">
-                    <img src="{{ url_for('static', filename=foto.nombre_archivo) }}"
+                    <img src="{{ url_for('ordenes.foto_archivo', foto_id=foto.id) }}"
                          alt="Foto de {{ titulo|lower }} del equipo, {{ foto.fecha_subida.strftime('%d/%m/%Y') }}"
                          loading="lazy">
                     <figcaption class="foto-tipo">{{ foto.fecha_subida.strftime('%d/%m/%Y') }}</figcaption>

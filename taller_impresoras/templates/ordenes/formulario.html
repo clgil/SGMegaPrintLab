@@ -6,8 +6,8 @@
 <div class="container-fluid">
     <div class="row mb-4">
         <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center">
-                <h2><i class="bi bi-file-medical"></i> {{ accion }} Orden de Reparación</h2>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <h1 class="page-title mb-0"><i class="bi bi-file-medical page-title-icon" aria-hidden="true"></i> {{ accion }} Orden de Reparación</h1>
                 <a href="{{ url_for('ordenes.index') }}" class="btn btn-secondary">
                     <i class="bi bi-arrow-left"></i> Volver al listado
                 </a>
@@ -50,30 +50,26 @@
 
         <div class="card mb-4">
             <div class="card-header bg-success text-white">
-                <h5 class="mb-0"><i class="bi bi-tools"></i> Detalles de la Reparación</h5>
+                <h5 class="mb-0"><i class="bi bi-tools"></i> {% if current_user.rol == 'recepcion' %}Datos de recepción{% else %}Detalles de la Reparación{% endif %}</h5>
             </div>
             <div class="card-body">
                 <div class="row">
+                    {% if current_user.rol != 'recepcion' %}
                     <div class="col-md-6">
                         <div class="form-group">
                             <label for="tecnico_id">Técnico Asignado</label>
+                            {% if current_user.rol == 'tecnico' %}
+                            <input type="text" class="form-control" value="{{ current_user.tecnico_asociado.nombre if current_user.tecnico_asociado else current_user.nombre }}" readonly>
+                            {% else %}
                             <select name="tecnico_id" id="tecnico_id" class="form-control">
                                 <option value="">Sin asignar...</option>
-                                {% for tecnico in tecnicos %}
-                                <option value="{{ tecnico.id }}" {% if orden and orden.tecnico_id == tecnico.id %}selected{% endif %}>
-                                    {{ tecnico.nombre }}
-                                </option>
-                                {% endfor %}
+                                {% for tecnico in tecnicos %}<option value="{{ tecnico.id }}" {% if orden and orden.tecnico_id == tecnico.id %}selected{% endif %}>{{ tecnico.nombre }}</option>{% endfor %}
                             </select>
+                            {% endif %}
                         </div>
                     </div>
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label for="fecha_prevista">Fecha Prevista de Entrega</label>
-                            <input type="date" name="fecha_prevista" id="fecha_prevista" class="form-control" 
-                                   value="{% if orden and orden.fecha_prevista %}{{ orden.fecha_prevista }}{% endif %}">
-                        </div>
-                    </div>
+                    <div class="col-md-6"><div class="form-group"><label for="fecha_prevista">Fecha Prevista de Entrega</label><input type="date" name="fecha_prevista" id="fecha_prevista" class="form-control" value="{% if orden and orden.fecha_prevista %}{{ orden.fecha_prevista }}{% endif %}"></div></div>
+                    {% endif %}
                 </div>
                 <div class="row mt-3">
                     <div class="col-12">
@@ -107,13 +103,16 @@
                 <label class="form-label" for="fotos_recepcion">Fotos del equipo al recibirlo</label>
                 <input type="file" class="form-control" id="fotos_recepcion"
                        name="fotos_recepcion" accept="image/png,image/jpeg,image/gif,image/webp"
-                       multiple data-preview-fotos="preview-fotos-recepcion">
+                       multiple data-preview-fotos="preview-fotos-recepcion"
+                       data-max-files="10" data-max-file-size="8388608" data-max-total-size="33554432">
+                <div class="small text-muted mt-2" data-photo-status="fotos_recepcion" aria-live="polite">Puedes seleccionar varias fotos o tomar una con la cámara del teléfono.</div>
                 <small class="text-muted">Hasta 10 fotos por envío (PNG, JPG, GIF o WebP; máx. 8 MB por foto y 32 MB por envío).</small>
                 <div class="fotos-grid mt-3" id="preview-fotos-recepcion"></div>
             </div>
         </div>
 
         {% if orden %}
+        {% if current_user.rol != 'recepcion' %}
         <div class="card mb-4">
             <div class="card-header bg-info text-white">
                 <h5 class="mb-0"><i class="bi bi-gear"></i> Piezas Utilizadas</h5>
@@ -181,11 +180,12 @@
         </div>
         {% endif %}
 
+        {% endif %}
         <div class="form-group">
             <button type="submit" class="btn btn-primary btn-lg">
                 <i class="bi bi-save"></i> {{ accion }} Orden
             </button>
-            <a href="{{ url_for('ordenes.index') }}" class="btn btn-secondary btn-lg">
+            <a href="{{ url_for('recepcion.index') if current_user.rol == 'recepcion' else url_for('ordenes.index') }}" class="btn btn-secondary btn-lg">
                 <i class="bi bi-x-lg"></i> Cancelar
             </a>
         </div>

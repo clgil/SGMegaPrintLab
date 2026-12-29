@@ -53,6 +53,7 @@
                             <td>{{ dispositivo.tipo or '-' }}</td>
                             <td>{{ dispositivo.cliente.nombre if dispositivo.cliente else '-' }}</td>
                             <td>
+                                <a href="{{ url_for('dispositivos.historial', id=dispositivo.id) }}" class="btn btn-sm btn-outline-primary">📋 Historial</a>
                                 <a href="{{ url_for('dispositivos.editar', id=dispositivo.id) }}" class="btn btn-sm btn-outline-secondary">✏️ Editar</a>
                                 <form action="{{ url_for('dispositivos.eliminar', id=dispositivo.id) }}" method="POST" class="d-inline delete-form">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

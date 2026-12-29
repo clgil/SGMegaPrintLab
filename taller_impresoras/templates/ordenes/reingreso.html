@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Registrar reingreso - Taller de Impresoras{% endblock %}
+{% block content %}
+<div class="container-fluid">
+  <div class="row justify-content-center"><div class="col-12 col-lg-8 col-xl-7">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+      <h1 class="h3 mb-0"><i class="bi bi-arrow-return-left me-2" aria-hidden="true"></i>Registrar reingreso</h1>
+      <a href="{{ url_for('ordenes.ver', id=orden_original.id) }}" class="btn btn-outline-secondary">Volver a orden original</a>
+    </div>
+    <div class="card mb-3"><div class="card-header"><strong>Reparación original</strong></div><div class="card-body">
+      <p><strong>Orden:</strong> {{ orden_original.numero_orden }}</p>
+      <p><strong>Cliente:</strong> {{ orden_original.cliente.nombre }}</p>
+      <p><strong>Equipo:</strong> {{ orden_original.dispositivo.marca }} {{ orden_original.dispositivo.modelo }} · Serie: {{ orden_original.dispositivo.numero_serie or 'No registrada' }}</p>
+      <p><strong>Entregado:</strong> {{ orden_original.fecha_entrega|fecha if orden_original.fecha_entrega else 'Fecha no registrada' }}</p>
+      <p class="mb-0"><strong>Garantía vigente hasta:</strong> {{ orden_original.fecha_fin_garantia|fecha }}</p>
+    </div></div>
+    <div class="alert alert-warning" role="alert">Este formulario crea una nueva orden vinculada a la reparación original. El vínculo identifica un posible reingreso dentro del plazo, pero <strong>no determina automáticamente que la falla esté cubierta ni que el trabajo sea gratuito</strong>. El técnico debe evaluar la causa, las condiciones y la cobertura antes de decidir si corresponde cobrar o emitir un presupuesto.</div>
+    <form method="POST" class="card"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="card-body"><label for="problema_reportado" class="form-label">¿Qué problema presenta ahora el equipo? *</label>
+        <textarea class="form-control" id="problema_reportado" name="problema_reportado" rows="4" maxlength="4000" required placeholder="Describa el síntoma actual y cuándo comenzó..."></textarea>
+        <p class="form-text">Se conservará el vínculo con la orden original. Las fotos y el diagnóstico de esta visita se registran en la nueva orden.</p>
+      </div><div class="card-footer d-flex justify-content-end gap-2">
+        <a href="{{ url_for('ordenes.ver', id=orden_original.id) }}" class="btn btn-light">Cancelar</a>
+        <button type="submit" class="btn btn-warning"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Crear orden de reingreso</button>
+      </div>
+    </form>
+  </div></div>
+</div>
+{% endblock %}

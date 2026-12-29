@@ -7,9 +7,23 @@
 > [`README.md` de la raíz](../README.md). Este documento es un resumen del
 > módulo y puede quedar desactualizado en detalles operativos.
 
+## Garantías y reingresos
+
+En la edición de una orden se puede definir una garantía de 0 a 60 meses (0 = sin garantía). El plazo comienza en la fecha en que el equipo se marca como entregado; si se modifica la duración después de la entrega, la fecha de vencimiento se recalcula desde esa entrega.
+
+Mientras la garantía esté vigente, la orden original esté entregada y tenga un dispositivo asociado, el detalle permite registrar un reingreso. El sistema crea una nueva orden vinculada a la original, conserva el cliente y el equipo, y la muestra en el historial del dispositivo. El vínculo identifica el antecedente, pero no determina automáticamente que la avería esté cubierta ni que la reparación sea gratuita: el técnico debe evaluar la causa y las condiciones de garantía. Si corresponde cobrar, se debe emitir y documentar el presupuesto de la nueva orden.
+
 ## Descripción
 
 Sistema informático offline para automatizar la gestión de un taller independiente de reparación y mantenimiento de impresoras. Diseñado específicamente para las condiciones operativas, económicas y logísticas de Cuba.
+
+## Presupuestos y aprobación del cliente
+
+Desde el detalle de una orden se puede emitir una versión de presupuesto. El documento conserva una instantánea de las piezas/materiales y la mano de obra, además de moneda (CUP, USD o MLC), descuento, impuesto configurable, total, validez y observaciones. Las versiones anteriores se conservan; una nueva versión sustituye únicamente la anterior que siga pendiente.
+
+Cuando el cliente comunique su decisión, el personal autorizado registra aprobación o rechazo, nombre de quien responde, medio de comunicación y referencia/evidencia. Este registro interno no representa una firma electrónica ni sustituye la conservación del mensaje o documento original. Si cambian piezas o mano de obra después de emitir/aprobar, la versión anterior queda sustituida y debe emitirse otra. Una orden con presupuesto emitido no puede pasar a reparación, listo o entrega hasta que la última versión esté aprobada; las órdenes antiguas sin presupuesto mantienen su flujo anterior.
+
+La nueva estructura se incorpora con las migraciones Alembic `9a2f7c1d4e60` y `a7c4e92b1f60`. CUP es la moneda predeterminada; no se realiza conversión automática entre monedas. Antes de actualizar una instalación existente, crear y verificar un respaldo integral que incluya la base SQLite y `static/uploads`; después ejecutar `flask db upgrade` y comprobar `flask db current`.
 
 ## Características Principales
 
@@ -272,7 +286,7 @@ taller_impresoras/
 | Comando | Descripción |
 |---------|-------------|
 | `flask --app app db upgrade` | Crea/actualiza el esquema de la BD con Alembic (necesario antes de `init-db`) |
-| `flask --app app db current` | Muestra la revisión aplicada (cabeza: `3c7e9a1b5d24`) |
+| `flask --app app db current` | Muestra la revisión aplicada (revisión actual del proyecto: `d3f5a9b2c741`) |
 | `flask --app app init-db` | Crea los datos iniciales (admin, configuración y técnico). No crea tablas |
 | `flask --app app crear-usuario` | Crea un usuario desde la terminal |
 | `flask --app app backup-auto --retener 30` | Respaldo verificado con rotación |
@@ -351,3 +365,48 @@ Sistema desarrollado para uso interno de talleres independientes en Cuba.
 ---
 
 **Desarrollado adaptándose a la realidad cubana - 2026**
+
+## Pagos parciales y saldo de órdenes
+
+En el detalle de una orden, un administrador puede registrar cobros parciales o totales por efectivo, transferencia, tarjeta u otro método. El sistema toma la moneda del último presupuesto aprobado; si la orden es antigua y no tiene presupuesto, utiliza CUP para mantener compatibilidad con el importe histórico. No se puede elegir otra moneda desde el formulario, superar el saldo ni registrar cobros si el último presupuesto no está aprobado.
+
+Los pagos conservan fecha/hora, usuario receptor, referencia y método. Una anulación exige motivo y conserva el registro original con quién y cuándo la realizó; no se elimina el cobro. El saldo se calcula solo con pagos activos de la misma moneda. No existe conversión automática entre CUP, USD y MLC.
+
+Esta versión es un libro de cobros y cuentas por cobrar por orden, no un módulo completo de caja ni un reporte de utilidad. Los gastos heredados no tienen moneda y no se deben sumar a ingresos multidivisa hasta que se complete el diseño de caja y egresos.
+
+
+## Acciones rápidas para el técnico
+
+El detalle de cada orden ofrece el siguiente paso válido según su estado: iniciar diagnóstico, esperar piezas, iniciar reparación, marcar el equipo listo, reabrir la reparación o registrar la entrega. El formulario completo de edición se conserva para cancelar órdenes o ajustar piezas y datos.
+
+Cada acción rápida puede incluir una observación breve, que queda registrada con fecha, hora y usuario en las notas de seguimiento del expediente. El técnico puede escribir o guardar el diagnóstico desde el mismo detalle, incluso sin cambiar de etapa. El sistema impide saltos de etapa, exige diagnóstico antes de iniciar o cerrar la reparación y exige aprobación del último presupuesto cuando existe. Las acciones de marcar listo, reabrir y entregar muestran una confirmación con el efecto esperado. Al registrar la entrega se guarda la fecha y se activa la garantía configurada. Se recomienda añadir fotos del equipo antes de entregarlo; no se bloquea el flujo si el técnico decide no adjuntarlas.
+
+
+## Solicitudes y reservas de piezas
+
+Desde el detalle de una orden, el técnico puede solicitar una pieza del inventario e indicar la cantidad necesaria. El sistema compara el stock físico con las reservas activas de otras órdenes. Si hay disponibilidad suficiente, la pieza queda reservada inmediatamente; si no, la solicitud queda pendiente para intentar reservarla cuando entre mercancía.
+
+**Reservar no descuenta el inventario.** El stock físico solo baja cuando el técnico pulsa **Confirmar uso**. En ese momento se registra la salida en el historial de inventario y se añade la pieza a las piezas utilizadas de la orden. Una reserva puede liberarse sin movimiento de stock. Al cancelar o entregar una orden, las solicitudes/reservas que no se consumieron se liberan automáticamente. El inventario muestra por separado existencia física, reservado y disponible.
+
+El sistema impide reducir manualmente el stock físico por debajo de las cantidades ya reservadas. Las reservas pendientes o activas deben resolverse antes de desactivar el módulo.
+
+
+### Panel central de solicitudes
+
+El administrador puede abrir **Inventario → Solicitudes** desde el menú lateral o desde el botón **Solicitudes** del inventario. El panel reúne las solicitudes pendientes y las reservas activas de todas las órdenes, con cliente, equipo, pieza, cantidad, nota, solicitante y disponibilidad actual. Permite filtrar pendientes, reservadas o todo el historial y abrir directamente la orden relacionada.
+
+Cuando llega una pieza, **Reservar ahora** vuelve a comprobar la disponibilidad en el servidor. Si el stock alcanza, la solicitud pasa a reservada; si no, permanece pendiente. Esta acción no descuenta existencias: el consumo se confirma desde el detalle de la orden. El panel global está limitado al administrador; los técnicos continúan gestionando sus solicitudes desde cada orden.
+
+## Módulos opcionales
+
+El administrador dispone de **Configuración → Módulos** (también accesible desde el menú lateral). En la versión actual se pueden activar o desactivar: **Presupuestos y aprobación**, **Pagos y saldos** y **Solicitudes y reservas de piezas**. Los tres vienen activados por defecto para conservar el comportamiento de instalaciones existentes.
+
+Al desactivar un módulo se ocultan sus secciones y se bloquean sus rutas de operación en el servidor. Los registros históricos no se borran. No se permite desactivar Reservas de piezas mientras existan solicitudes o reservas pendientes/activas. Órdenes, clientes, inventario base y técnicos permanecen como funciones esenciales.
+
+### Portal de clientes
+
+El registro público crea solicitudes de acceso desactivadas. Un administrador debe vincular cada solicitud con una ficha de cliente existente o crear una nueva desde **Usuarios → Solicitudes de acceso**. Una vez aprobada, la empresa puede consultar sus órdenes en **Mis equipos y órdenes**. El portal filtra órdenes y fotografías por la ficha de cliente asociada; las fotografías de órdenes se guardan fuera de `static/` y se sirven mediante una ruta autenticada.
+
+Para instalaciones existentes, los archivos históricos de `static/uploads/ordenes/` deben trasladarse al directorio privado `instance/uploads/ordenes/` antes de habilitar el portal en producción, conservando las rutas relativas `uploads/ordenes/...` almacenadas en la base de datos. No publicar el directorio `instance/` como contenido estático.
+
+Guía de preparación para el alojamiento futuro: [`PYTHONANYWHERE_DEPLOYMENT.md`](PYTHONANYWHERE_DEPLOYMENT.md). La plantilla WSGI está en `pythonanywhere_wsgi.example.py`; sustituir rutas y configurar secretos privados antes de usarla.

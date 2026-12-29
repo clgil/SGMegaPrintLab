@@ -5,13 +5,25 @@
 
 {% block content %}
 <div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1>📋 Orden #{{ orden.numero_orden }}</h1>
-        <div>
-            <a href="{{ url_for('ordenes.imprimir', id=orden.id) }}" class="btn btn-info" target="_blank">🖨️ Imprimir</a>
-            <a href="{{ url_for('ordenes.descargar', id=orden.id) }}" class="btn btn-success">⬇️ Descargar PDF</a>
-            <a href="{{ url_for('ordenes.editar', id=orden.id) }}" class="btn btn-warning">✏️ Editar</a>
-            <a href="{{ url_for('ordenes.index') }}" class="btn btn-secondary">← Volver</a>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 page-heading">
+        <h1 class="page-title mb-0"><i class="bi bi-clipboard-check page-title-icon" aria-hidden="true"></i> Orden #{{ orden.numero_orden }}</h1>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('ordenes.imprimir', id=orden.id) }}" class="btn btn-info" target="_blank" rel="noopener"><i class="bi bi-printer me-1" aria-hidden="true"></i> Imprimir</a>
+            <a href="{{ url_for('ordenes.descargar', id=orden.id) }}" class="btn btn-success"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i> Descargar PDF</a>
+            <button type="button" class="btn btn-outline-success" data-share-order-pdf
+                    data-pdf-url="{{ url_for('ordenes.descargar', id=orden.id) }}"
+                    data-file-name="recibo_{{ orden.numero_orden }}.pdf"
+                    data-order-number="{{ orden.numero_orden }}"
+                    data-client-email=""
+                    data-client-name="{{ orden.cliente.nombre }}"
+                    data-total="{{ '%.2f'|format(orden.costo_total or 0) }}">
+                <i class="bi bi-share me-1" aria-hidden="true"></i> Compartir PDF
+            </button>
+            {% if orden.estado == 'Entregado' and orden.garantia_vigente and orden.dispositivo_id %}
+            <a href="{{ url_for('ordenes.crear_reingreso', id=orden.id) }}" class="btn btn-outline-warning"><i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>Registrar reingreso</a>
+            {% endif %}
+            <a href="{{ url_for('ordenes.editar', id=orden.id) }}" class="btn btn-warning"><i class="bi bi-pencil me-1" aria-hidden="true"></i> Editar</a>
+            <a href="{{ url_for('ordenes.index') }}" class="btn btn-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Volver</a>
         </div>
     </div>
 
@@ -39,6 +51,12 @@
                     <p><strong>Marca:</strong> {{ orden.dispositivo.marca }}</p>
                     <p><strong>Modelo:</strong> {{ orden.dispositivo.modelo }}</p>
                     <p><strong>Serie:</strong> {{ orden.dispositivo.numero_serie or 'N/A' }}</p>
+                    {% if orden.fecha_fin_garantia %}
+                    <p><strong>Garantía:</strong> {{ orden.garantia_meses }} mes(es), hasta {{ orden.fecha_fin_garantia|fecha }} · {{ 'Vigente' if orden.garantia_vigente else 'Vencida' }}</p>
+                    {% elif orden.garantia_meses %}
+                    <p><strong>Garantía:</strong> {{ orden.garantia_meses }} mes(es), se activa al entregar.</p>
+                    {% endif %}
+                    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('dispositivos.historial', id=orden.dispositivo.id) }}"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>Ver historial del equipo</a>
                     {% else %}
                     <p class="text-muted">Sin dispositivo asociado</p>
                     {% endif %}
@@ -52,6 +70,13 @@
             <h5 class="mb-0">Detalles de la Orden</h5>
         </div>
         <div class="card-body">
+            {% if orden.es_reingreso and orden.orden_original %}
+            <div class="alert alert-warning" role="status">
+                <strong>Reingreso vinculado a:</strong> <a href="{{ url_for('ordenes.ver', id=orden.orden_original.id) }}">{{ orden.orden_original.numero_orden }}</a>. La cobertura debe confirmarse durante el diagnóstico; el vínculo no implica gratuidad.
+            </div>
+            {% elif orden.reingresos %}
+            <div class="alert alert-info" role="status">Esta reparación tiene reingresos vinculados: {% for reingreso in orden.reingresos %}<a href="{{ url_for('ordenes.ver', id=reingreso.id) }}">{{ reingreso.numero_orden }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</div>
+            {% endif %}
             <div class="row">
                 <div class="col-md-4">
                     <p><strong>Fecha de Entrada:</strong> {{ orden.fecha_entrada }}</p>
@@ -81,6 +106,224 @@
             <p>{{ orden.notas_cliente or 'Sin notas' }}</p>
         </div>
     </div>
+
+    {% if acciones_rapidas %}
+    <section class="card mb-3" id="acciones-rapidas" aria-labelledby="quick-actions-title">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h5 class="mb-0" id="quick-actions-title"><i class="bi bi-lightning-charge me-2" aria-hidden="true"></i>Continuar reparación</h5>
+            <span class="small text-muted">Siguiente paso según el estado actual</span>
+        </div>
+        <div class="card-body">
+            {% if not (orden.diagnostico or '').strip() %}
+            <div class="alert alert-warning py-2" role="status"><i class="bi bi-clipboard2-pulse me-1" aria-hidden="true"></i>El diagnóstico está pendiente. Puedes escribirlo aquí mismo; será necesario antes de iniciar la reparación.</div>
+            {% endif %}
+            {% if presupuesto_actual and presupuesto_actual.estado != 'aprobado' %}
+            <div class="alert alert-warning py-2" role="status"><i class="bi bi-receipt me-1" aria-hidden="true"></i>El presupuesto más reciente aún no está aprobado. La reparación y la entrega están bloqueadas hasta obtener la aprobación.</div>
+            {% endif %}
+            <form method="post" action="{{ url_for('ordenes.accion_rapida', id=orden.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if not (orden.diagnostico or '').strip() %}
+                <label for="quick-action-diagnosis" class="form-label">Diagnóstico técnico</label>
+                <textarea class="form-control mb-3" id="quick-action-diagnosis" name="diagnostico" rows="3" maxlength="4000" placeholder="Describe la causa detectada, las pruebas realizadas y la solución recomendada."></textarea>
+                {% endif %}
+                <label for="quick-action-note" class="form-label">Observación de esta etapa (opcional)</label>
+                <textarea class="form-control mb-3" id="quick-action-note" name="observacion" rows="2" maxlength="1000" placeholder="Ej.: Se solicita el cabezal de reemplazo; pendiente de disponibilidad."></textarea>
+                <div class="d-flex flex-wrap gap-2">
+                    {% for accion in acciones_rapidas %}
+                    <button class="btn btn-primary" type="submit" name="estado" value="{{ accion.estado }}" {% if accion.estado in ('En reparacion', 'Listo para entregar', 'Entregado') and (presupuesto_actual and presupuesto_actual.estado != 'aprobado') %}disabled{% endif %}
+                        {% if accion.estado == 'Listo para entregar' %}data-confirm="¿Marcar la orden como lista para entregar? Se registrará la fecha de fin de reparación; podrás reabrirla si necesita ajustes."
+                        {% elif accion.estado == 'Entregado' %}data-confirm="¿Registrar la entrega al cliente? Se guardará la fecha de entrega y se activará la garantía configurada."
+                        {% elif orden.estado == 'Listo para entregar' and accion.estado == 'En reparacion' %}data-confirm="¿Reabrir la reparación? La orden volverá a trabajo y no se registrará como entregada."{% endif %}>
+                        <i class="bi bi-{{ accion.icono }} me-1" aria-hidden="true"></i>{{ accion.etiqueta }}
+                    </button>
+                    {% endfor %}
+                </div>
+            </form>
+            <p class="small text-muted mt-3 mb-0">Las acciones rápidas respetan las etapas permitidas y registran quién realizó el cambio. Para cancelar o modificar piezas, usa el formulario completo.</p>
+            {% if orden.estado == 'Listo para entregar' and not orden.fotos_entrega %}
+            <p class="small text-muted mt-2 mb-0"><i class="bi bi-camera me-1" aria-hidden="true"></i>Recomendación: añade una foto del equipo antes de registrar la entrega.</p>
+            {% endif %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if modulos.reservas_piezas %}
+    <section class="card mb-3" id="piezas-reservadas" aria-labelledby="reserved-parts-title">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h5 class="mb-0" id="reserved-parts-title"><i class="bi bi-box-seam me-2" aria-hidden="true"></i>Piezas solicitadas y reservadas</h5>
+            <span class="small text-muted">Reservar no descuenta el stock</span>
+        </div>
+        <div class="card-body">
+            {% if orden.estado not in ('Entregado', 'Cancelado') %}
+            <form method="post" action="{{ url_for('ordenes.solicitar_reserva_pieza', id=orden.id) }}" class="border rounded p-3 mb-3">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <h6>Solicitar una pieza</h6>
+                <div class="row g-2 align-items-end">
+                    <div class="col-12 col-md-6">
+                        <label class="form-label" for="reserva-pieza">Pieza del inventario</label>
+                        <select class="form-select" id="reserva-pieza" name="pieza_id" required>
+                            <option value="">Seleccionar pieza…</option>
+                            {% for pieza in piezas_catalogo %}
+                            {% set stock = disponibilidad_piezas[pieza.id] %}
+                            <option value="{{ pieza.id }}">{{ pieza.nombre }} · Disponible {{ '%.3g'|format(stock.disponible) }} / Físico {{ '%.3g'|format(stock.fisico) }} {{ pieza.unidad }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2"><label class="form-label" for="reserva-cantidad">Cantidad</label><input class="form-control" id="reserva-cantidad" name="cantidad" type="number" min="0.001" step="0.001" value="1" required></div>
+                    <div class="col-12 col-md-4"><label class="form-label" for="reserva-observacion">Nota (opcional)</label><input class="form-control" id="reserva-observacion" name="observacion" maxlength="500" placeholder="Ej.: Para sustituir rodillo de arrastre"></div>
+                    <div class="col-12"><button type="submit" class="btn btn-primary"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Solicitar / reservar pieza</button></div>
+                </div>
+                <p class="small text-muted mt-2 mb-0">Si hay disponibilidad, queda reservada inmediatamente. Si no alcanza el stock, se registra una solicitud pendiente que podrá reservarse cuando haya existencias.</p>
+            </form>
+            {% endif %}
+            {% if orden.reservas_piezas %}
+            <div class="table-responsive"><table class="table table-sm align-middle">
+                <thead><tr><th>Pieza</th><th>Cantidad</th><th>Estado</th><th>Solicitada</th><th>Acciones</th></tr></thead>
+                <tbody>
+                {% for reserva in orden.reservas_piezas %}
+                <tr>
+                    <td><strong>{{ reserva.pieza.nombre }}</strong>{% if reserva.observacion %}<div class="small text-muted text-break">{{ reserva.observacion }}</div>{% endif %}</td>
+                    <td>{{ '%.3g'|format(reserva.cantidad) }} {{ reserva.pieza.unidad }}</td>
+                    <td>
+                        {% if reserva.estado == 'reservada' %}<span class="badge bg-primary">Reservada</span>
+                        {% elif reserva.estado == 'solicitada' %}<span class="badge bg-warning text-dark">Pendiente de stock</span>
+                        {% elif reserva.estado == 'consumida' %}<span class="badge bg-success">Utilizada</span>
+                        {% else %}<span class="badge bg-secondary">Liberada</span>{% endif %}
+                    </td>
+                    <td><span class="small">{{ reserva.solicitado_en.strftime('%d/%m/%Y %H:%M') }}</span><div class="small text-muted">{{ reserva.solicitante.nombre if reserva.solicitante else 'Sistema' }}</div></td>
+                    <td>
+                        {% if reserva.estado == 'solicitada' %}
+                        <div class="d-flex flex-wrap gap-1">
+                            <form method="post" action="{{ url_for('ordenes.accion_reserva_pieza', reserva_id=reserva.id, accion='reservar') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-primary" type="submit">Reservar ahora</button></form>
+                            <form method="post" action="{{ url_for('ordenes.accion_reserva_pieza', reserva_id=reserva.id, accion='liberar') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary" type="submit">Cancelar</button></form>
+                        </div>
+                        {% elif reserva.estado == 'reservada' %}
+                        <div class="d-flex flex-wrap gap-1">
+                            <form method="post" action="{{ url_for('ordenes.accion_reserva_pieza', reserva_id=reserva.id, accion='consumir') }}" data-confirm="¿Confirmas que esta pieza ya se utilizó? Se descontará del stock físico y se añadirá a las piezas de la orden."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-success" type="submit">Confirmar uso</button></form>
+                            <form method="post" action="{{ url_for('ordenes.accion_reserva_pieza', reserva_id=reserva.id, accion='liberar') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary" type="submit">Liberar</button></form>
+                        </div>
+                        {% else %}<span class="small text-muted">—</span>{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table></div>
+            {% else %}<p class="text-muted mb-0">Todavía no hay solicitudes ni reservas de piezas para esta orden.</p>{% endif %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if modulos.presupuestos %}
+    <section class="card mb-3 order-budget-card" id="presupuesto" aria-labelledby="order-budget-title">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h5 class="mb-0" id="order-budget-title"><i class="bi bi-receipt me-2" aria-hidden="true"></i>Presupuesto</h5>
+            {% if orden.estado not in ('Entregado', 'Cancelado') %}
+            <a class="btn btn-sm btn-primary" href="{{ url_for('ordenes.presupuesto_nuevo', id=orden.id) }}"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nuevo presupuesto</a>
+            {% endif %}
+        </div>
+        <div class="card-body">
+            {% if presupuesto_actual %}
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <strong>Versión {{ presupuesto_actual.version }}</strong>
+                {% set estados_presupuesto = {'pendiente':'warning','aprobado':'success','rechazado':'danger','sustituido':'secondary'} %}
+                <span class="badge bg-{{ estados_presupuesto.get(presupuesto_actual.estado, 'secondary') }}">{{ presupuesto_actual.estado|capitalize }}</span>
+            </div>
+            <p class="mb-2">Total: <strong>{{ presupuesto_actual.moneda }} {{ '%.2f'|format(presupuesto_actual.total) }}</strong></p>
+            <p class="small text-muted">Emitido: {{ presupuesto_actual.creado_en.strftime('%d/%m/%Y %H:%M') }}{% if presupuesto_actual.validez_hasta %} · Válido hasta {{ presupuesto_actual.validez_hasta.strftime('%d/%m/%Y') }}{% endif %}</p>
+            <a class="btn btn-outline-primary btn-sm" href="{{ url_for('ordenes.presupuesto_ver', presupuesto_id=presupuesto_actual.id) }}">Ver presupuesto y respuesta</a>
+            {% else %}
+            <p class="text-muted mb-0">Todavía no se ha emitido un presupuesto para esta orden.</p>
+            {% endif %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if modulos.pagos %}
+    <section class="card mb-3" id="pagos" aria-labelledby="order-payments-title">
+        <div class="card-header"><h5 class="mb-0" id="order-payments-title"><i class="bi bi-cash-coin me-2" aria-hidden="true"></i>Pagos y saldo pendiente</h5></div>
+        <div class="card-body">
+            <div class="row g-3 mb-3">
+                <div class="col-12 col-md-4"><div class="border rounded p-3 h-100"><small class="text-muted">Importe de la orden</small><div class="fs-5 fw-semibold">{{ resumen_pagos.moneda }} {{ '%.2f'|format(resumen_pagos.total) }}</div></div></div>
+                <div class="col-12 col-md-4"><div class="border rounded p-3 h-100"><small class="text-muted">Pagado (pagos activos)</small><div class="fs-5 fw-semibold text-success">{{ resumen_pagos.moneda }} {{ '%.2f'|format(resumen_pagos.abonado) }}</div></div></div>
+                <div class="col-12 col-md-4"><div class="border rounded p-3 h-100"><small class="text-muted">Saldo pendiente</small><div class="fs-5 fw-semibold">{{ resumen_pagos.moneda }} {{ '%.2f'|format(resumen_pagos.saldo) }}</div></div></div>
+            </div>
+            {% if resumen_pagos.excedente > 0 %}<div class="alert alert-warning" role="status">Los pagos activos superan el importe actual por {{ resumen_pagos.moneda }} {{ '%.2f'|format(resumen_pagos.excedente) }}. El excedente queda visible como saldo a favor; esta versión no ejecuta reembolsos ni traslada créditos entre órdenes.</div>{% endif %}
+            {% if resumen_pagos.otros_pagos %}<div class="alert alert-info" role="status">Hay pagos activos en otras monedas que no se aplican al saldo actual: {% for moneda, importe in resumen_pagos.otros_pagos.items() %}{{ moneda }} {{ '%.2f'|format(importe) }}{% if not loop.last %}; {% endif %}{% endfor %}.</div>{% endif %}
+            {% if resumen_pagos.habilitado and current_user.rol == 'administrador' %}
+            <form method="post" action="{{ url_for('ordenes.registrar_pago', id=orden.id) }}" class="border rounded p-3 mb-3">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <h6>Registrar un cobro</h6>
+                <p class="small text-muted">La moneda se toma del presupuesto aprobado (o CUP para órdenes antiguas). No se permite cambiarla ni superar el saldo pendiente.</p>
+                <div class="row g-2 align-items-end">
+                    <div class="col-12 col-sm-4"><label for="pago-monto" class="form-label">Importe ({{ resumen_pagos.moneda }})</label><input id="pago-monto" name="monto" type="number" min="0.01" max="{{ resumen_pagos.saldo }}" step="0.01" class="form-control" required></div>
+                    <div class="col-12 col-sm-4"><label for="pago-metodo" class="form-label">Método</label><select id="pago-metodo" name="metodo" class="form-select" required><option value="">Seleccionar...</option><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option><option value="tarjeta">Tarjeta</option><option value="otro">Otro</option></select></div>
+                    <div class="col-12 col-sm-4"><label for="pago-referencia" class="form-label">Referencia (opcional)</label><input id="pago-referencia" name="referencia" maxlength="120" class="form-control"></div>
+                    <div class="col-12"><button type="submit" class="btn btn-success"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Registrar pago</button></div>
+                </div>
+            </form>
+            {% elif resumen_pagos.motivo %}
+            <div class="alert alert-info" role="status">{{ resumen_pagos.motivo }}</div>
+            {% endif %}
+            {% if resumen_pagos.pagos %}
+            <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Fecha</th><th>Importe</th><th>Método</th><th>Referencia</th><th>Estado</th>{% if current_user.rol == 'administrador' %}<th>Acción</th>{% endif %}</tr></thead><tbody>
+                {% for pago in resumen_pagos.pagos %}
+                <tr class="{% if pago.estado == 'anulado' %}text-muted{% endif %}"><td>{{ pago.recibido_en.strftime('%d/%m/%Y %H:%M') }}</td><td>{{ pago.moneda }} {{ '%.2f'|format(pago.monto) }}</td><td>{{ pago.metodo|capitalize }}</td><td>{{ pago.referencia or '—' }}</td><td>{% if pago.estado == 'activo' %}<span class="badge bg-success">Activo</span>{% else %}<span class="badge bg-secondary">Anulado</span><div class="small">{{ pago.motivo_anulacion }}</div>{% endif %}</td>
+                {% if current_user.rol == 'administrador' %}<td>{% if pago.estado == 'activo' %}<form method="post" action="{{ url_for('ordenes.anular_pago', pago_id=pago.id) }}" class="d-flex flex-wrap gap-1"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="motivo_anulacion" class="form-control form-control-sm" minlength="5" maxlength="500" placeholder="Motivo de anulación" required aria-label="Motivo de anulación"><button class="btn btn-sm btn-outline-danger" type="submit">Anular</button></form>{% else %}—{% endif %}</td>{% endif %}</tr>
+                {% endfor %}
+            </tbody></table></div>
+            {% else %}<p class="text-muted mb-0">Todavía no hay pagos registrados.</p>{% endif %}
+            <p class="small text-muted mb-0 mt-2">Los pagos anulados permanecen en el historial y no reducen el saldo. Los importes de monedas distintas se mantienen separados; no se aplica conversión automática.</p>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if orden.notas %}
+    <section class="card mb-3" id="notas-seguimiento" aria-labelledby="order-notes-title">
+        <div class="card-header"><h5 class="mb-0" id="order-notes-title"><i class="bi bi-journal-text me-2" aria-hidden="true"></i>Notas de seguimiento</h5></div>
+        <div class="card-body">
+            <ul class="list-group list-group-flush">
+                {% for nota in orden.notas %}
+                <li class="list-group-item px-0">
+                    <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
+                        <strong>{{ nota.usuario.nombre if nota.usuario else 'Sistema' }}</strong>
+                        <small class="text-muted">{{ nota.fecha_hora.strftime('%d/%m/%Y %H:%M') }}</small>
+                    </div>
+                    <p class="mb-0 text-break">{{ nota.texto }}</p>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </section>
+    {% endif %}
+
+    <section class="card order-progress-card mb-3" aria-labelledby="order-progress-title">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h5 class="mb-0" id="order-progress-title"><i class="bi bi-signpost-split me-2" aria-hidden="true"></i>Seguimiento de la reparación</h5>
+                <small class="text-muted">Trazabilidad de los cambios de estado registrados en el sistema.</small>
+            </div>
+            <span class="order-current-state">{{ estado_badge(orden.estado) }}</span>
+        </div>
+        <div class="card-body">
+            <ol class="order-timeline">
+                {% for evento in historial_estados %}
+                <li class="order-timeline-item {% if loop.last %}is-current{% endif %}">
+                    <span class="order-timeline-marker" aria-hidden="true"><i class="bi {% if evento.estado == 'Entregado' %}bi-check2-circle{% elif evento.estado == 'Cancelado' %}bi-x-circle{% elif evento.estado == 'Listo para entregar' %}bi-box-seam{% elif evento.estado == 'En reparacion' %}bi-tools{% elif evento.estado == 'En diagnostico' %}bi-search{% else %}bi-inbox{% endif %}"></i></span>
+                    <div class="order-timeline-content">
+                        <div class="d-flex flex-wrap justify-content-between gap-2">
+                            <strong>{{ evento.etiqueta }}</strong>
+                            <time datetime="{{ evento.fecha.isoformat() }}">{{ evento.fecha.strftime('%d/%m/%Y · %H:%M') }}</time>
+                        </div>
+                        {% if evento.estado_anterior %}<p class="mb-0 small text-muted">Desde: {{ evento.estado_anterior }}</p>{% endif %}
+                        <p class="mb-0 small text-muted">Registrado por {{ evento.usuario }}</p>
+                    </div>
+                </li>
+                {% else %}
+                <li class="order-timeline-empty"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>No hay transiciones históricas disponibles para esta orden. El estado actual es <strong>{{ orden.estado }}</strong>; no se reconstruyen fechas que no fueron registradas.</li>
+                {% endfor %}
+            </ol>
+        </div>
+    </section>
 
     <div class="card mb-3" id="fotos">
         <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -114,9 +357,9 @@
                     <div class="fotos-grid">
                         {% for foto in fotos %}
                         <div class="foto-item">
-                            <a href="{{ url_for('static', filename=foto.nombre_archivo) }}"
+                            <a href="{{ url_for('ordenes.foto_archivo', foto_id=foto.id) }}"
                                target="_blank" rel="noopener">
-                                <img src="{{ url_for('static', filename=foto.nombre_archivo) }}"
+                                <img src="{{ url_for('ordenes.foto_archivo', foto_id=foto.id) }}"
                                      alt="Foto de {{ 'recepción' if tipo == 'recepcion' else 'entrega' }} del equipo"
                                      loading="lazy">
                             </a>
@@ -151,7 +394,9 @@
                         </label>
                         <input type="file" class="form-control" id="fotos-{{ tipo }}"
                                name="fotos" accept="image/png,image/jpeg,image/gif,image/webp"
-                               multiple data-preview-fotos="preview-{{ tipo }}">
+                               multiple data-preview-fotos="preview-{{ tipo }}"
+                               data-max-files="10" data-max-file-size="8388608" data-max-total-size="33554432">
+                        <div class="small text-muted mt-2" data-photo-status="fotos-{{ tipo }}" aria-live="polite">Puedes seleccionar varias fotos o tomar una con la cámara del teléfono.</div>
                         <small class="text-muted d-block mt-1">
                             PNG, JPG, GIF o WebP; máx. 8 MB por foto y 32 MB por envío.
                         </small>

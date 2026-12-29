@@ -50,17 +50,17 @@
     {% if current_user.rol == 'cliente' %}
     <div class="alert alert-info">
         <h5>👋 Bienvenido, {{ current_user.nombre }}</h5>
-        <p class="mb-0">Aquí puedes ver el estado de tus órdenes y dispositivos registrados.</p>
+        <p class="mb-0">Consulta todos los equipos que has entregado al taller, el avance de cada reparación y el historial de servicios.</p>
     </div>
     
     <!-- Tarjetas resumen para cliente -->
     <div class="row g-3 mb-4">
         <div class="col-12 col-sm-6 col-lg-3 animate-fade-in-up animate-delay-0">
-            <a href="{{ url_for('ordenes.index') }}" class="text-decoration-none">
+            <a href="{{ url_for('ordenes.mis_ordenes') }}" class="text-decoration-none">
                 <div class="stat-card stat-card--primary">
                     <div class="stat-card__icon"><i class="bi bi-clipboard-data"></i></div>
                     <div class="stat-card__content">
-                        <div class="stat-card__label">Mis Órdenes Totales</div>
+                        <div class="stat-card__label">Equipos y órdenes</div>
                         <div class="stat-card__value">{{ total_ordenes_cliente }}</div>
                         <div class="stat-card__subtitle">Órdenes registradas</div>
                     </div>
@@ -68,7 +68,7 @@
             </a>
         </div>
         <div class="col-12 col-sm-6 col-lg-3 animate-fade-in-up animate-delay-1">
-            <a href="{{ url_for('ordenes.index') }}?estado=Pendiente" class="text-decoration-none">
+            <a href="{{ url_for('ordenes.mis_ordenes') }}?estado=Pendiente" class="text-decoration-none">
                 <div class="stat-card stat-card--warning">
                     <div class="stat-card__icon"><i class="bi bi-clock-history"></i></div>
                     <div class="stat-card__content">
@@ -80,7 +80,7 @@
             </a>
         </div>
         <div class="col-12 col-sm-6 col-lg-3 animate-fade-in-up animate-delay-2">
-            <a href="{{ url_for('ordenes.index') }}?estado=En reparacion" class="text-decoration-none">
+            <a href="{{ url_for('ordenes.mis_ordenes') }}?estado=En reparacion" class="text-decoration-none">
                 <div class="stat-card stat-card--info">
                     <div class="stat-card__icon"><i class="bi bi-wrench-adjustable"></i></div>
                     <div class="stat-card__content">
@@ -92,7 +92,7 @@
             </a>
         </div>
         <div class="col-12 col-sm-6 col-lg-3 animate-fade-in-up animate-delay-3">
-            <a href="{{ url_for('ordenes.index') }}?estado=Entregado" class="text-decoration-none">
+            <a href="{{ url_for('ordenes.mis_ordenes') }}?estado=Entregado" class="text-decoration-none">
                 <div class="stat-card stat-card--success">
                     <div class="stat-card__icon"><i class="bi bi-check-circle"></i></div>
                     <div class="stat-card__content">
@@ -105,18 +105,23 @@
         </div>
     </div>
     
-    <!-- Mis Dispositivos -->
+    <!-- Mis equipos -->
     <div class="row g-3 mb-4">
         <div class="col-12 col-sm-6 col-md-4 animate-fade-in-up animate-delay-4">
-            <a href="{{ url_for('dispositivos.index') }}" class="text-decoration-none">
+            <a href="{{ url_for('ordenes.mis_equipos') }}" class="text-decoration-none">
                 <div class="stat-card stat-card--secondary">
                     <div class="stat-card__icon"><i class="bi bi-printer"></i></div>
                     <div class="stat-card__content">
-                        <div class="stat-card__label">Mis Dispositivos</div>
+                        <div class="stat-card__label">Mis equipos</div>
                         <div class="stat-card__value">{{ total_dispositivos_cliente }}</div>
                         <div class="stat-card__subtitle">Dispositivos registrados</div>
                     </div>
                 </div>
+            </a>
+        </div>
+        <div class="col-12 col-sm-6 col-md-4 animate-fade-in-up animate-delay-5">
+            <a href="{{ url_for('ordenes.registrar_mis_equipos') }}" class="btn btn-primary w-100 h-100 d-flex align-items-center justify-content-center gap-2 py-3">
+                <i class="bi bi-plus-circle fs-5"></i><span>Registrar varios equipos</span>
             </a>
         </div>
     </div>
@@ -130,16 +135,22 @@
                 </div>
                 <div class="card-body">
                     {% if mis_ordenes %}
-                        {{ tabla_ordenes(mis_ordenes, mostrar_cliente=False, mostrar_total=True) }}
+                        <div class="list-group list-group-flush">
+                        {% for orden in mis_ordenes %}
+                            <a class="list-group-item list-group-item-action px-0" href="{{ url_for('ordenes.detalle_cliente', id=orden.id) }}">
+                                <div class="d-flex justify-content-between align-items-center gap-2">
+                                    <div><strong>{{ orden.numero_orden }}</strong><div class="small text-muted">{{ orden.dispositivo.marca if orden.dispositivo else 'Equipo' }} {{ orden.dispositivo.modelo if orden.dispositivo else '' }} · {{ orden.fecha_entrada|fecha }}</div></div>
+                                    <span class="badge {% if orden.estado == 'Entregado' %}bg-success{% elif orden.estado == 'Listo para entregar' %}bg-primary{% else %}bg-warning text-dark{% endif %}">{{ orden.estado }}</span>
+                                </div>
+                            </a>
+                        {% endfor %}
+                        </div>
+                        <a href="{{ url_for('ordenes.mis_ordenes') }}" class="btn btn-outline-primary btn-sm mt-3">Ver todos mis equipos y órdenes</a>
                     {% else %}
-                        {# Empty state mejorado cuando el cliente no tiene órdenes #}
                         <div class="empty-state">
                             <div class="empty-state__icon"><i class="bi bi-inbox"></i></div>
                             <div class="empty-state__title">Sin órdenes registradas</div>
-                            <div class="empty-state__description">Aún no hay órdenes en el sistema.</div>
-                            {% if current_user.rol in ['administrador', 'tecnico'] %}
-                            <a href="{{ url_for('ordenes.nuevo') }}" class="btn btn-primary">Crear primera orden</a>
-                            {% endif %}
+                            <div class="empty-state__description">Cuando el taller registre un equipo a nombre de tu empresa, aparecerá aquí.</div>
                         </div>
                     {% endif %}
                 </div>
@@ -197,119 +208,41 @@
     </div>
     
     <!-- ========================================== -->
-    <!-- VISTA PARA TÉCNICO -->
+    <!-- VISTA OPERATIVA PARA TÉCNICO -->
     <!-- ========================================== -->
     {% elif current_user.rol == 'tecnico' %}
-    <div class="alert alert-info">
-        <h5>👋 Bienvenido, {{ current_user.nombre }}</h5>
-        <p class="mb-0">Panel de control de reparaciones.</p>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div><p class="small text-muted text-uppercase fw-semibold mb-1">Área de trabajo</p><h1 class="page-title mb-1">Hola, {{ current_user.nombre }}</h1><p class="text-muted mb-0">Estas son tus órdenes asignadas y los próximos pasos.</p></div>
+        <a href="{{ url_for('ordenes.index') }}" class="btn btn-outline-primary"><i class="bi bi-list-task me-1"></i>Ver mis órdenes</a>
     </div>
-    
-    <!-- Tarjetas resumen para técnico -->
+    {% if tecnico_sin_vincular|default(false) %}
+    <div class="alert alert-warning" role="alert"><strong>Cuenta pendiente de vinculación.</strong> El administrador debe asociar tu usuario con tu ficha de técnico para mostrarte las órdenes asignadas.</div>
+    {% endif %}
     <div class="row g-3 mb-4">
-        <div class="col-12 col-sm-6 col-lg-3 animate-fade-in-up animate-delay-0">
-            <a href="{{ url_for('ordenes.index') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--primary">
-                    <div class="stat-card__icon"><i class="bi bi-clipboard-data"></i></div>
-                    <div class="stat-card__content">
-                        <div class="stat-card__label">Órdenes Activas</div>
-                        <div class="stat-card__value">{{ total_ordenes_activas }}</div>
-                        <div class="stat-card__subtitle">En proceso actualmente</div>
-                    </div>
-                </div>
-            </a>
-        </div>
-        <div class="col-12 col-sm-6 col-lg-3 animate-fade-in-up animate-delay-1">
-            <a href="{{ url_for('ordenes.index') }}?estado=En diagnostico" class="text-decoration-none">
-                <div class="stat-card stat-card--warning">
-                    <div class="stat-card__icon"><i class="bi bi-search"></i></div>
-                    <div class="stat-card__content">
-                        <div class="stat-card__label">Pendientes Diagnóstico</div>
-                        <div class="stat-card__value">{{ ordenes_pendientes_diagnostico }}</div>
-                        <div class="stat-card__subtitle">Requieren atención</div>
-                    </div>
-                </div>
-            </a>
-        </div>
-        <div class="col-12 col-sm-6 col-lg-3 animate-fade-in-up animate-delay-2">
-            <a href="{{ url_for('ordenes.index') }}?estado=Listo para entregar" class="text-decoration-none">
-                <div class="stat-card stat-card--success">
-                    <div class="stat-card__icon"><i class="bi bi-check-circle"></i></div>
-                    <div class="stat-card__content">
-                        <div class="stat-card__label">Listas para Entregar</div>
-                        <div class="stat-card__value">{{ ordenes_listas_entregar }}</div>
-                        <div class="stat-card__subtitle">Para notificar al cliente</div>
-                    </div>
-                </div>
-            </a>
-        </div>
-        <div class="col-12 col-sm-6 col-lg-3 animate-fade-in-up animate-delay-3">
-            <a href="{{ url_for('inventario.index') }}?stock=bajo" class="text-decoration-none">
-                <div class="stat-card stat-card--danger">
-                    <div class="stat-card__icon"><i class="bi bi-exclamation-triangle"></i></div>
-                    <div class="stat-card__content">
-                        <div class="stat-card__label">Stock Bajo</div>
-                        <div class="stat-card__value">{{ piezas_stock_bajo }}</div>
-                        <div class="stat-card__subtitle">Piezas por reponer</div>
-                    </div>
-                </div>
-            </a>
-        </div>
+        {% for titulo, valor, icono, tono, estado in [
+            ('Órdenes activas', total_ordenes_activas, 'bi-clipboard2-pulse', 'primary', ''),
+            ('En diagnóstico', ordenes_pendientes_diagnostico, 'bi-search', 'warning', 'En diagnostico'),
+            ('Esperando piezas', ordenes_esperando_piezas|default(0), 'bi-hourglass-split', 'info', 'Esperando piezas'),
+            ('En reparación', ordenes_en_reparacion|default(0), 'bi-tools', 'primary', 'En reparacion'),
+            ('Listas para entregar', ordenes_listas_entregar, 'bi-check-circle', 'success', 'Listo para entregar')
+        ] %}
+        <div class="col-6 col-xl"><a href="{{ url_for('ordenes.index', estado=estado) }}" class="text-decoration-none"><div class="stat-card stat-card--{{ tono }} h-100"><div class="stat-card__icon"><i class="bi {{ icono }}"></i></div><div class="stat-card__content"><div class="stat-card__label">{{ titulo }}</div><div class="stat-card__value">{{ valor }}</div></div></div></a></div>
+        {% endfor %}
     </div>
-    
-    <!-- Resumen de dispositivos y piezas -->
-    <div class="row g-3 mb-4">
-        <div class="col-12 col-sm-6 col-md-4 animate-fade-in-up animate-delay-4">
-            <a href="{{ url_for('dispositivos.index') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--info">
-                    <div class="stat-card__icon"><i class="bi bi-printer"></i></div>
-                    <div class="stat-card__content">
-                        <div class="stat-card__label">Dispositivos</div>
-                        <div class="stat-card__value">{{ total_dispositivos }}</div>
-                        <div class="stat-card__subtitle">Registrados en el sistema</div>
-                    </div>
-                </div>
+    <section class="card shadow-sm">
+        <div class="card-header d-flex justify-content-between align-items-center gap-2"><h2 class="h5 mb-0"><i class="bi bi-wrench-adjustable-circle me-2"></i>Mi carga de trabajo</h2><span class="small text-muted">{{ mis_ordenes_tecnico|length }} recientes</span></div>
+        {% if mis_ordenes_tecnico %}
+        <div class="list-group list-group-flush">
+            {% for orden in mis_ordenes_tecnico %}
+            <a href="{{ url_for('ordenes.ver', id=orden.id) }}" class="list-group-item list-group-item-action p-3 technician-work-item">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2"><div class="flex-grow-1"><div class="d-flex flex-wrap gap-2 align-items-center mb-1"><strong>{{ orden.numero_orden }}</strong>{{ estado_badge(orden.estado) }}</div><div class="fw-semibold">{{ orden.cliente.nombre }}</div><div class="small text-muted">{% if orden.dispositivo %}{{ orden.dispositivo.marca }} {{ orden.dispositivo.modelo }}{% else %}Equipo sin ficha{% endif %} · Entrada {{ orden.fecha_entrada|fecha }}</div>{% if orden.fecha_prevista %}<div class="small mt-1"><span class="badge {% if orden.fecha_prevista < fecha_hoy and orden.estado not in ['Entregado','Cancelado'] %}text-bg-danger{% elif orden.fecha_prevista == fecha_hoy %}text-bg-warning{% else %}text-bg-light text-dark{% endif %}">{% if orden.fecha_prevista < fecha_hoy and orden.estado not in ['Entregado','Cancelado'] %}Entrega vencida{% elif orden.fecha_prevista == fecha_hoy %}Entrega prevista hoy{% else %}Entrega: {{ orden.fecha_prevista|fecha }}{% endif %}</span></div>{% endif %}<div class="small mt-2">{{ orden.problema_reportado|default('Sin descripción', true)|truncate(140) }}</div></div><i class="bi bi-chevron-right text-muted mt-2"></i></div>
             </a>
+            {% endfor %}
         </div>
-        <div class="col-12 col-sm-6 col-md-4 animate-fade-in-up animate-delay-5">
-            <a href="{{ url_for('inventario.index') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--success">
-                    <div class="stat-card__icon"><i class="bi bi-box-seam"></i></div>
-                    <div class="stat-card__content">
-                        <div class="stat-card__label">Piezas en Inventario</div>
-                        <div class="stat-card__value">{{ total_piezas }}</div>
-                        <div class="stat-card__subtitle">Disponibles</div>
-                    </div>
-                </div>
-            </a>
-        </div>
-    </div>
-    
-    <!-- Últimas órdenes -->
-    <div class="row">
-        <div class="col-12 animate-fade-in-up animate-delay-6">
-            <div class="card shadow-sm">
-                <div class="card-header">
-                    <h5><i class="bi bi-clipboard-data section-title-icon"></i> Últimas Órdenes</h5>
-                </div>
-                <div class="card-body">
-                    {% if ultimas_ordenes %}
-                        {{ tabla_ordenes(ultimas_ordenes, mostrar_cliente=True, mostrar_total=False) }}
-                    {% else %}
-                        {# Empty state mejorado cuando no hay órdenes #}
-                        <div class="empty-state">
-                            <div class="empty-state__icon"><i class="bi bi-inbox"></i></div>
-                            <div class="empty-state__title">Sin órdenes registradas</div>
-                            <div class="empty-state__description">Aún no hay órdenes en el sistema.</div>
-                            {% if current_user.rol in ['administrador', 'tecnico'] %}
-                            <a href="{{ url_for('ordenes.nuevo') }}" class="btn btn-primary">Crear primera orden</a>
-                            {% endif %}
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
+        {% else %}
+        <div class="empty-state py-5"><div class="empty-state__icon"><i class="bi bi-clipboard-check"></i></div><div class="empty-state__title">No tienes órdenes asignadas</div><div class="empty-state__description">Cuando recepción o administración te asigne un equipo, aparecerá aquí.</div></div>
+        {% endif %}
+    </section>
     
     <!-- ========================================== -->
     <!-- VISTA PARA ADMINISTRADOR (completa) -->
@@ -322,7 +255,7 @@
     
     <!-- Tarjetas resumen para administrador -->
     <div class="row g-3 mb-4">
-<div class="col-6 col-md-4 col-xxl-2 animate-fade-in-up animate-delay-0">
+<div class="col-12 col-sm-6 col-md-4 col-xxl-2 animate-fade-in-up animate-delay-0">
             <a href="{{ url_for('ordenes.index') }}" class="text-decoration-none">
                 <div class="stat-card stat-card--primary">
                     <div class="stat-card__icon"><i class="bi bi-clipboard-data"></i></div>
@@ -335,7 +268,7 @@
             </a>
         </div>
 
-<div class="col-6 col-md-4 col-xxl-2 animate-fade-in-up animate-delay-1">
+<div class="col-12 col-sm-6 col-md-4 col-xxl-2 animate-fade-in-up animate-delay-1">
             <a href="{{ url_for('ordenes.index') }}?estado=Entregado" class="text-decoration-none">
                 <div class="stat-card stat-card--success">
                     <div class="stat-card__icon"><i class="bi bi-check-circle"></i></div>
@@ -348,7 +281,7 @@
             </a>
         </div>
 
-<div class="col-6 col-md-4 col-xxl-2 animate-fade-in-up animate-delay-2">
+<div class="col-12 col-sm-6 col-md-4 col-xxl-2 animate-fade-in-up animate-delay-2">
             <a href="{{ url_for('ordenes.index') }}?estado=Pendiente" class="text-decoration-none">
                 <div class="stat-card stat-card--warning">
                     <div class="stat-card__icon"><i class="bi bi-clock-history"></i></div>
@@ -361,7 +294,7 @@
             </a>
         </div>
 
-<div class="col-6 col-md-4 col-xxl-2 animate-fade-in-up animate-delay-3">
+<div class="col-12 col-sm-6 col-md-4 col-xxl-2 animate-fade-in-up animate-delay-3">
             <a href="{{ url_for('tecnicos.index') }}" class="text-decoration-none">
                 <div class="stat-card stat-card--info">
                     <div class="stat-card__icon"><i class="bi bi-tools"></i></div>
@@ -374,20 +307,20 @@
             </a>
         </div>
 
-<div class="col-6 col-md-4 col-xxl-2 animate-fade-in-up animate-delay-4">
+<div class="col-12 col-sm-6 col-md-4 col-xxl-2 animate-fade-in-up animate-delay-4">
             <a href="{{ url_for('inventario.index') }}" class="text-decoration-none">
                 <div class="stat-card stat-card--secondary">
-                    <div class="stat-card__icon"><i class="bi bi-truck"></i></div>
+                    <div class="stat-card__icon"><i class="bi bi-box-seam"></i></div>
                     <div class="stat-card__content">
-                        <div class="stat-card__label">Proveedores</div>
+                        <div class="stat-card__label">Piezas</div>
                         <div class="stat-card__value">{{ total_piezas }}</div>
-                        <div class="stat-card__subtitle">Piezas inventario</div>
+                        <div class="stat-card__subtitle">Referencias en inventario</div>
                     </div>
                 </div>
             </a>
         </div>
 
-<div class="col-6 col-md-4 col-xxl-2 animate-fade-in-up animate-delay-5">
+<div class="col-12 col-sm-6 col-md-4 col-xxl-2 animate-fade-in-up animate-delay-5">
             <a href="{{ url_for('clientes.index') }}" class="text-decoration-none">
                 <div class="stat-card stat-card--secondary">
                     <div class="stat-card__icon"><i class="bi bi-people"></i></div>

@@ -214,3 +214,82 @@ def preparar_eliminacion_orden(orden):
         reingreso.orden_original_id = None
 
     db.session.flush()
+
+
+def actualizar_piezas_orden(orden, piezas_norm, concepto='Ajuste de piezas en orden'):
+    """Actualiza las piezas de una orden registrando solo diferencias de stock.
+
+    Las líneas de la orden se reconstruyen para reflejar el formulario, pero
+    el kardex registra únicamente el delta neto de cada pieza inventariable.
+    Las piezas manuales nunca modifican existencias. Todo queda en la misma
+    transacción SQLAlchemy que debe confirmar la ruta llamadora.
+    """
+    anterior = {}
+    for op in list(orden.piezas_usadas):
+        if op.pieza_id is not None:
+            anterior[op.pieza_id] = anterior.get(op.pieza_id, 0.0) + float(op.cantidad or 0)
+
+    solicitado = {}
+    manuales = []
+    for pid, cantidad, precio in piezas_norm:
+        cantidad = float(cantidad)
+        precio = float(precio)
+        if cantidad <= 0:
+            continue
+        if pid is None:
+            manuales.append((cantidad, max(precio, 0.0)))
+        else:
+            solicitado[pid] = solicitado.get(pid, 0.0) + cantidad
+
+    piezas = {}
+    errores = []
+    for pid, nueva_cantidad in solicitado.items():
+        pieza = db.session.get(Pieza, pid)
+        if pieza is None:
+            errores.append('La pieza con id ' + str(pid) + ' no existe')
+            continue
+        disponible_incluyendo_lo_ya_asignado = float(pieza.cantidad or 0) + anterior.get(pid, 0.0)
+        # Las reservas activas de cualquier orden reducen lo que se puede
+        # comprometer desde la edición manual de otra orden.
+        from models import ReservaPieza
+        from sqlalchemy import func
+        reservado = db.session.query(func.coalesce(func.sum(ReservaPieza.cantidad), 0)).filter(
+            ReservaPieza.pieza_id == pid,
+            ReservaPieza.estado == 'reservada',
+        ).scalar() or 0
+        disponible_incluyendo_lo_ya_asignado -= float(reservado)
+        if nueva_cantidad > disponible_incluyendo_lo_ya_asignado:
+            errores.append(
+                'Pieza "' + str(pieza.nombre) + '": solicitado ' +
+                str(nueva_cantidad) + ' > disponible tras reservas ' +
+                str(max(0.0, disponible_incluyendo_lo_ya_asignado)))
+        piezas[pid] = pieza
+    if errores:
+        raise StockInsuficiente(errores)
+
+    # Aplicar exclusivamente los deltas netos; delta cero no crea movimiento.
+    for pid in set(anterior) | set(solicitado):
+        delta = anterior.get(pid, 0.0) - solicitado.get(pid, 0.0)
+        if abs(delta) < 1e-9:
+            continue
+        pieza = piezas.get(pid) or db.session.get(Pieza, pid)
+        if delta > 0:
+            registrar_entrada(pieza, delta, concepto + ' - Orden ' + str(orden.numero_orden), orden_id=orden.id)
+        else:
+            registrar_salida(pieza, -delta, concepto + ' - Orden ' + str(orden.numero_orden), orden_id=orden.id)
+
+    # Reemplazar líneas de detalle sin tocar de nuevo el inventario.
+    for op in list(orden.piezas_usadas):
+        db.session.delete(op)
+    db.session.flush()
+
+    total = 0.0
+    for pid, cantidad in solicitado.items():
+        pieza = piezas[pid]
+        precio = float(pieza.precio_venta or 0)
+        db.session.add(_orden_pieza(orden, pieza, cantidad, precio))
+        total += cantidad * precio
+    for cantidad, precio in manuales:
+        db.session.add(_orden_pieza(orden, None, cantidad, precio))
+        total += cantidad * precio
+    return total

@@ -4,19 +4,30 @@ Adaptado a la realidad cubana - Junio 2026
 
 Este es el módulo principal del sistema, maneja el ciclo completo de las órdenes
 """
-from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify, send_file
+from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify, send_file, abort
 from flask_login import current_user
-from models import db, Orden, OrdenFoto, Cliente, Dispositivo, Tecnico, Pieza
+from models import (db, Orden, OrdenFoto, Cliente, Dispositivo, Tecnico, Pieza,
+                    Presupuesto, PagoOrden, Configuracion, OrdenNota)
 from models import parsear_fecha_form, fecha_input, datetime_input
 from datetime import date, datetime
+from decimal import Decimal
 from routes.decorators import rol_requerido
+from routes.modulos import modulo_requerido
+from services.modulos_service import modulo_habilitado
 import json
+import os
 from sqlalchemy.exc import IntegrityError
 from services import fotos_service
-from services.inventario_service import (consumir_piezas_orden,
-                                         devolver_piezas_orden,
+from services.inventario_service import (actualizar_piezas_orden,
                                          preparar_eliminacion_orden,
                                          StockInsuficiente)
+from services.reservas_service import (solicitar_pieza, reservar_solicitud,
+    consumir_reserva, liberar_reserva, disponibilidad_pieza,
+    liberar_reservas_orden)
+from services.orden_historial_service import obtener_historial_estados
+from services.presupuesto_service import (crear_presupuesto, items_desde_orden,
+                                          dinero, lineas_coinciden_con_orden)
+from services.pagos_service import resumen_financiero_orden, importe_positivo
 from services.orden_estado_service import (descripcion_transicion,
                                            estados_permitidos,
                                            transicion_valida)
@@ -29,6 +40,15 @@ ESTADOS_VALIDOS = [
     'Recibido', 'En diagnostico', 'Esperando piezas', 'En reparacion',
     'Listo para entregar', 'Entregado', 'Cancelado',
 ]
+
+
+def _obtener_orden_accesible(id):
+    query = Orden.query.filter_by(id=id)
+    if current_user.rol == 'tecnico':
+        if not current_user.tecnico_id:
+            abort(404)
+        query = query.filter_by(tecnico_id=current_user.tecnico_id)
+    return query.first_or_404()
 
 
 def _guardar_fotos_subidas(orden, archivos, tipo):
@@ -90,6 +110,11 @@ def index():
     busqueda = request.args.get('busqueda', '')
     
     query = Orden.query
+    if current_user.rol == 'tecnico':
+        if not current_user.tecnico_id:
+            query = query.filter(db.false())
+        else:
+            query = query.filter_by(tecnico_id=current_user.tecnico_id)
     
     if estado:
         query = query.filter_by(estado=estado)
@@ -108,7 +133,15 @@ def index():
     ordenes_pagina = query.order_by(Orden.fecha_entrada.desc()).paginate(page=pagina, per_page=20, error_out=False)
     
     estados = ['Recibido', 'En diagnostico', 'Esperando piezas', 'En reparacion', 'Listo para entregar', 'Entregado', 'Cancelado']
-    clientes = Cliente.query.filter_by(activo=1).order_by(Cliente.nombre).all()
+    if current_user.rol == 'tecnico':
+        clientes = (Cliente.query
+                    .join(Orden, Orden.cliente_id == Cliente.id)
+                    .filter(Orden.tecnico_id == current_user.tecnico_id, Cliente.activo == 1)
+                    .distinct()
+                    .order_by(Cliente.nombre)
+                    .all()) if current_user.tecnico_id else []
+    else:
+        clientes = Cliente.query.filter_by(activo=1).order_by(Cliente.nombre).all()
     
     return render_template('ordenes/index.html', 
                          ordenes=ordenes_pagina, 
@@ -121,14 +154,21 @@ def index():
 
 
 @ordenes_bp.route('/nuevo', methods=['GET', 'POST'])
-@rol_requerido(['administrador', 'tecnico'])
+@rol_requerido(['administrador', 'recepcion'])
 def nuevo():
     """Crear nueva orden de reparación"""
     if request.method == 'POST':
         cliente_id = request.form.get('cliente_id', type=int)
         dispositivo_id = request.form.get('dispositivo_id', type=int)
         problema_reportado = request.form.get('problema_reportado')
-        tecnico_id = request.form.get('tecnico_id', type=int)
+        tecnico_id = request.form.get('tecnico_id', type=int) if current_user.rol == 'administrador' else None
+        if current_user.rol == 'tecnico':
+            if not current_user.tecnico_id:
+                flash('Tu cuenta aún no está vinculada a una ficha de técnico. Solicita al administrador que la configure.', 'warning')
+                return redirect(url_for('dashboard'))
+            tecnico_id = current_user.tecnico_id
+        elif current_user.rol == 'recepcion':
+            tecnico_id = None
         notas_cliente = request.form.get('notas_cliente')
         
         if not cliente_id or db.session.get(Cliente, cliente_id) is None:
@@ -185,10 +225,13 @@ def nuevo():
                                'recepcion')
 
         flash(f'Orden {numero_orden} creada correctamente', 'success')
+        if current_user.rol == 'recepcion':
+            return redirect(url_for('recepcion.index'))
         return redirect(url_for('ordenes.editar', id=orden.id))
     
     clientes = Cliente.query.filter_by(activo=1).order_by(Cliente.nombre).all()
-    tecnicos = Tecnico.query.filter_by(activo=1).order_by(Tecnico.nombre).all()
+    tecnicos = (Tecnico.query.filter_by(activo=1).order_by(Tecnico.nombre).all()
+                if current_user.rol == 'administrador' else [])
     
     return render_template('ordenes/formulario.html', 
                          orden=None, 
@@ -198,28 +241,203 @@ def nuevo():
                          accion='Crear')
 
 
+def _acciones_rapidas_orden(orden):
+    """Acciones de avance válidas para el estado actual; Cancelar sigue en edición."""
+    acciones = {
+        'Recibido': [('En diagnostico', 'Iniciar diagnóstico', 'search')],
+        'En diagnostico': [
+            ('En diagnostico', 'Guardar diagnóstico', 'save'),
+            ('Esperando piezas', 'Esperando piezas', 'hourglass-split'),
+            ('En reparacion', 'Iniciar reparación', 'tools'),
+            ('Listo para entregar', 'Marcar listo para entregar', 'box-seam'),
+        ],
+        'Esperando piezas': [
+            ('Esperando piezas', 'Guardar diagnóstico', 'save'),
+            ('En reparacion', 'Iniciar reparación', 'tools'),
+        ],
+        'En reparacion': [
+            ('Esperando piezas', 'Esperando piezas', 'hourglass-split'),
+            ('Listo para entregar', 'Marcar listo para entregar', 'box-seam'),
+        ],
+        'Listo para entregar': [
+            ('En reparacion', 'Reabrir reparación', 'arrow-counterclockwise'),
+            ('Entregado', 'Registrar entrega', 'check2-circle'),
+        ],
+    }
+    permitidos = set(estados_permitidos(orden.estado))
+    return [
+        {'estado': estado, 'etiqueta': etiqueta, 'icono': icono}
+        for estado, etiqueta, icono in acciones.get(orden.estado, [])
+        if estado in permitidos
+    ]
+
+
+@ordenes_bp.route('/<int:id>/accion', methods=['POST'])
+@rol_requerido(['administrador', 'tecnico', 'recepcion'])
+def accion_rapida(id):
+    """Avanza una orden desde el detalle sin abrir el formulario completo."""
+    orden = _obtener_orden_accesible(id)
+    estado_anterior = orden.estado
+    nuevo_estado = (request.form.get('estado') or '').strip()
+    observacion = (request.form.get('observacion') or '').strip()
+    diagnostico_form = request.form.get('diagnostico')
+    diagnostico_nuevo = diagnostico_form.strip() if diagnostico_form is not None else None
+
+    acciones_validas = {item['estado'] for item in _acciones_rapidas_orden(orden)}
+    if current_user.rol == 'recepcion':
+        acciones_validas = {'Entregado'} if orden.estado == 'Listo para entregar' else set()
+    if nuevo_estado not in acciones_validas or not transicion_valida(estado_anterior, nuevo_estado):
+        flash('La acción solicitada no está disponible para el estado actual de la orden.', 'warning')
+        return redirect(url_for('recepcion.index') if current_user.rol == 'recepcion' else url_for('ordenes.ver', id=orden.id) + '#acciones-rapidas')
+    if len(observacion) > 1000:
+        flash('La observación no puede superar 1000 caracteres.', 'danger')
+        return redirect(url_for('ordenes.ver', id=orden.id) + '#acciones-rapidas')
+
+    if nuevo_estado in ('Esperando piezas', 'En reparacion', 'Listo para entregar', 'Entregado'):
+        diagnostico_final = diagnostico_nuevo or (orden.diagnostico or '').strip()
+        if not diagnostico_final:
+            flash('Completa el diagnóstico técnico antes de solicitar piezas, iniciar o cerrar la reparación.', 'warning')
+            return redirect(url_for('ordenes.ver', id=orden.id) + '#acciones-rapidas')
+
+    # Guardar/actualizar el diagnóstico sin cambiar de etapa no debe exigir
+    # aprobación: la aprobación se requiere al comenzar el trabajo facturable
+    # o marcarlo listo/entregado, no para documentar el diagnóstico.
+    if (modulo_habilitado('presupuestos') and nuevo_estado != estado_anterior and
+            nuevo_estado in ('En reparacion', 'Listo para entregar', 'Entregado')):
+        presupuesto = Presupuesto.query.filter_by(orden_id=orden.id).order_by(
+            Presupuesto.version.desc()).first()
+        if presupuesto and presupuesto.estado != 'aprobado':
+            flash('Antes de iniciar la reparación o cerrar la orden, el último presupuesto debe estar aprobado por el cliente.', 'warning')
+            return redirect(url_for('ordenes.ver', id=orden.id) + '#presupuesto')
+
+    ahora = datetime.now()
+    if diagnostico_nuevo:
+        orden.diagnostico = diagnostico_nuevo
+    orden.estado = nuevo_estado
+    if nuevo_estado == 'En reparacion' and not orden.fecha_inicio_reparacion:
+        orden.fecha_inicio_reparacion = ahora
+    if nuevo_estado in ('Listo para entregar', 'Entregado') and not orden.fecha_fin_reparacion:
+        orden.fecha_fin_reparacion = ahora
+    if nuevo_estado == 'Entregado':
+        liberar_reservas_orden(orden, current_user.id, 'Orden entregada')
+        orden.fecha_entrega = date.today()
+        if orden.garantia_meses:
+            orden.activar_garantia_desde_entrega()
+        else:
+            orden.fecha_fin_garantia = None
+
+    if observacion:
+        db.session.add(OrdenNota(
+            orden_id=orden.id, texto=f'[{estado_anterior} → {nuevo_estado}] {observacion}',
+            usuario_id=current_user.id))
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        flash('No se pudo actualizar la orden. Inténtalo nuevamente.', 'danger')
+        return redirect(url_for('ordenes.ver', id=orden.id) + '#acciones-rapidas')
+
+    flash(f'Orden actualizada: {nuevo_estado}.', 'success')
+    if current_user.rol == 'recepcion':
+        return redirect(url_for('recepcion.index'))
+    return redirect(url_for('ordenes.ver', id=orden.id) + '#acciones-rapidas')
+
+
 @ordenes_bp.route('/ver/<int:id>')
 @rol_requerido(['administrador', 'tecnico'])
 def ver(id):
     """Ver detalle completo de una orden"""
-    orden = Orden.query.get_or_404(id)
+    orden = _obtener_orden_accesible(id)
+    presupuesto_actual = (Presupuesto.query.filter_by(orden_id=orden.id).order_by(
+        Presupuesto.version.desc()).first() if modulo_habilitado('presupuestos') else None)
+    piezas_catalogo = Pieza.query.order_by(Pieza.nombre).all() if modulo_habilitado('reservas_piezas') else []
+    disponibilidad_piezas = {pieza.id: disponibilidad_pieza(pieza) for pieza in piezas_catalogo}
     return render_template('ordenes/detalle.html', orden=orden,
+                           presupuesto_actual=presupuesto_actual,
+                           piezas_catalogo=piezas_catalogo,
+                           disponibilidad_piezas=disponibilidad_piezas,
+                           historial_estados=obtener_historial_estados(orden.id),
+                           acciones_rapidas=_acciones_rapidas_orden(orden),
+                           resumen_pagos=resumen_financiero_orden(orden) if modulo_habilitado('pagos') else None,
                            fecha_input=fecha_input,
                            datetime_input=datetime_input)
 
 
+@ordenes_bp.route('/<int:id>/pagos', methods=['POST'])
+@rol_requerido(['administrador'])
+@modulo_requerido('pagos')
+def registrar_pago(id):
+    """Registra un cobro parcial o total usando la moneda del importe aprobado."""
+    orden = _obtener_orden_accesible(id)
+    resumen = resumen_financiero_orden(orden)
+    metodo = request.form.get('metodo')
+    referencia = (request.form.get('referencia') or '').strip()
+    try:
+        monto = importe_positivo(request.form.get('monto'))
+        if not resumen['habilitado']:
+            raise ValueError(resumen['motivo'] or 'No se puede registrar el pago.')
+        if metodo not in PagoOrden.METODOS:
+            raise ValueError('Selecciona un método de pago válido.')
+        if len(referencia) > 120:
+            raise ValueError('La referencia no puede superar 120 caracteres.')
+        if monto > resumen['saldo']:
+            raise ValueError(
+                f'El pago supera el saldo pendiente de {resumen["moneda"]} '
+                f'{resumen["saldo"]:.2f}.')
+        pago = PagoOrden(
+            orden_id=orden.id, presupuesto_id=resumen['presupuesto_id'],
+            monto=monto, moneda=resumen['moneda'], metodo=metodo,
+            referencia=referencia or None, recibido_en=datetime.now(),
+            recibido_por_id=current_user.id, estado='activo',
+        )
+        db.session.add(pago)
+        db.session.commit()
+        flash(f'Pago de {pago.moneda} {pago.monto:.2f} registrado correctamente.', 'success')
+    except ValueError as exc:
+        db.session.rollback()
+        flash(str(exc), 'danger')
+    except Exception:
+        db.session.rollback()
+        raise
+    return redirect(url_for('ordenes.ver', id=orden.id) + '#pagos')
+
+
+@ordenes_bp.route('/pagos/<int:pago_id>/anular', methods=['POST'])
+@rol_requerido(['administrador'])
+@modulo_requerido('pagos')
+def anular_pago(pago_id):
+    """Anula un cobro conservando su importe y trazabilidad original."""
+    pago = PagoOrden.query.get_or_404(pago_id)
+    motivo = (request.form.get('motivo_anulacion') or '').strip()
+    if pago.estado != 'activo':
+        flash('Este pago ya está anulado.', 'warning')
+    elif len(motivo) < 5 or len(motivo) > 500:
+        flash('Explica el motivo de anulación (entre 5 y 500 caracteres).', 'danger')
+    else:
+        pago.estado = 'anulado'
+        pago.anulado_en = datetime.now()
+        pago.anulado_por_id = current_user.id
+        pago.motivo_anulacion = motivo
+        db.session.commit()
+        flash('Pago anulado. El saldo pendiente se ha recalculado.', 'success')
+    return redirect(url_for('ordenes.ver', id=pago.orden_id) + '#pagos')
+
+
 @ordenes_bp.route('/<int:id>/fotos', methods=['POST'])
-@rol_requerido(['administrador', 'tecnico'])
+@rol_requerido(['administrador', 'tecnico', 'recepcion'])
 def subir_fotos(id):
     """Sube fotos de recepción o entrega desde el detalle de la orden."""
-    orden = Orden.query.get_or_404(id)
+    orden = _obtener_orden_accesible(id)
     tipo = request.form.get('tipo', 'recepcion')
+    if current_user.rol == 'recepcion' and (tipo != 'entrega' or orden.estado != 'Listo para entregar'):
+        flash('Recepción solo puede adjuntar fotos de entrega cuando el equipo está listo.', 'warning')
+        return redirect(url_for('recepcion.index'))
     if tipo not in OrdenFoto.TIPOS_VALIDOS:
         flash('Tipo de foto no válido.', 'danger')
-        return redirect(url_for('ordenes.ver', id=orden.id) + '#fotos')
+        return redirect(url_for('recepcion.index') if current_user.rol == 'recepcion' else url_for('ordenes.ver', id=orden.id) + '#fotos')
 
     _guardar_fotos_subidas(orden, request.files.getlist('fotos'), tipo)
-    return redirect(url_for('ordenes.ver', id=orden.id) + '#fotos')
+    return redirect(url_for('recepcion.index') if current_user.rol == 'recepcion' else url_for('ordenes.ver', id=orden.id) + '#fotos')
 
 
 @ordenes_bp.route('/fotos/<int:foto_id>/eliminar', methods=['POST'])
@@ -227,7 +445,8 @@ def subir_fotos(id):
 def eliminar_foto(foto_id):
     """Elimina una foto de la orden y su archivo en disco."""
     foto = OrdenFoto.query.get_or_404(foto_id)
-    orden_id = foto.orden_id
+    orden = _obtener_orden_accesible(foto.orden_id)
+    orden_id = orden.id
     fotos_service.eliminar_archivo(foto)
     db.session.delete(foto)
     db.session.commit()
@@ -239,7 +458,7 @@ def eliminar_foto(foto_id):
 @rol_requerido(['administrador', 'tecnico'])
 def presentacion(id):
     """Vista limpia «antes / después» para preparar contenido de redes."""
-    orden = Orden.query.get_or_404(id)
+    orden = _obtener_orden_accesible(id)
     from models import Configuracion
     config = {c.clave: c.valor for c in Configuracion.query.all()}
     return render_template('ordenes/presentacion.html', orden=orden,
@@ -257,7 +476,7 @@ def editar(id):
     3. Si se edita una orden y se eliminan piezas, estas se devuelven al stock
     4. Si se cancela o elimina la orden, todas las piezas se devuelven al stock
     """
-    orden = Orden.query.get_or_404(id)
+    orden = _obtener_orden_accesible(id)
     
     if request.method == 'POST':
         # PASO 1: Capturar el estado actual ANTES de hacer cambios
@@ -279,6 +498,13 @@ def editar(id):
         if not transicion_valida(estado_anterior, nuevo_estado):
             flash(descripcion_transicion(estado_anterior, nuevo_estado), 'danger')
             return redirect(url_for('ordenes.editar', id=orden.id))
+        if modulo_habilitado('presupuestos') and nuevo_estado != estado_anterior and nuevo_estado in (
+                'En reparacion', 'Listo para entregar', 'Entregado'):
+            presupuesto_actual = Presupuesto.query.filter_by(orden_id=orden.id).order_by(
+                Presupuesto.version.desc()).first()
+            if presupuesto_actual and presupuesto_actual.estado != 'aprobado':
+                flash('No se puede iniciar la reparación: el último presupuesto debe estar aprobado por el cliente.', 'warning')
+                return redirect(url_for('ordenes.editar', id=orden.id))
 
         dispositivo_id = request.form.get('dispositivo_id', type=int)
         if dispositivo_id:
@@ -288,7 +514,9 @@ def editar(id):
                 return redirect(url_for('ordenes.editar', id=orden.id))
 
         tecnico_id = request.form.get('tecnico_id', type=int)
-        if tecnico_id and db.session.get(Tecnico, tecnico_id) is None:
+        if current_user.rol == 'tecnico':
+            tecnico_id = current_user.tecnico_id
+        elif tecnico_id and db.session.get(Tecnico, tecnico_id) is None:
             tecnico_id = None
 
         try:
@@ -303,6 +531,15 @@ def editar(id):
             mano_obra_costo = 0.0
         if mano_obra_costo < 0:
             mano_obra_costo = 0.0
+
+        try:
+            garantia_meses = int(request.form.get('garantia_meses', orden.garantia_meses or 0) or 0)
+        except (TypeError, ValueError):
+            flash('La duración de la garantía debe ser un número entero de meses.', 'danger')
+            return redirect(url_for('ordenes.editar', id=orden.id))
+        if garantia_meses < 0 or garantia_meses > 60:
+            flash('La garantía debe estar entre 0 y 60 meses.', 'danger')
+            return redirect(url_for('ordenes.editar', id=orden.id))
 
         # PASO 3: Parsear y validar las piezas enviadas como JSON
         try:
@@ -343,6 +580,23 @@ def editar(id):
                 # informado (solo administrador/tecnico llegan aqui).
                 piezas_norm.append((None, cantidad, max(precio_form, 0.0)))
 
+        # Una aprobación solo cubre exactamente los conceptos y precios que
+        # el cliente aceptó. Si se modifica el presupuesto económico, la
+        # versión pendiente/aprobada deja de ser válida y debe emitirse otra.
+        presupuesto_actual = (Presupuesto.query.filter_by(orden_id=orden.id).order_by(
+            Presupuesto.version.desc()).first() if modulo_habilitado('presupuestos') else None)
+        presupuesto_invalidado = False
+        if presupuesto_actual and presupuesto_actual.estado in ('pendiente', 'aprobado'):
+            coincide = lineas_coinciden_con_orden(
+                orden, piezas_norm, request.form.get('mano_obra_desc'), mano_obra_costo)
+            if not coincide:
+                if (nuevo_estado != estado_anterior and nuevo_estado in
+                        ('En reparacion', 'Listo para entregar', 'Entregado')):
+                    flash('Los conceptos o importes cambiaron respecto al presupuesto aprobado. Guarda los cambios económicos sin avanzar de etapa, emite una nueva versión y espera su aprobación.', 'warning')
+                    return redirect(url_for('ordenes.editar', id=orden.id))
+                presupuesto_actual.estado = 'sustituido'
+                presupuesto_invalidado = True
+
         # PASO 4: Actualizar datos basicos
         orden.cliente_id = cliente_id
         orden.dispositivo_id = dispositivo_id
@@ -355,6 +609,7 @@ def editar(id):
         orden.mano_obra_costo = mano_obra_costo
         orden.notas_internas = request.form.get('notas_internas')
         orden.notas_cliente = request.form.get('notas_cliente')
+        orden.garantia_meses = garantia_meses
 
         if orden.estado == 'Entregado' and not orden.fecha_entrega:
             orden.fecha_entrega = date.today()
@@ -362,27 +617,35 @@ def editar(id):
             orden.fecha_inicio_reparacion = datetime.now()
         if orden.estado in ('Listo para entregar', 'Entregado') and not orden.fecha_fin_reparacion:
             orden.fecha_fin_reparacion = datetime.now()
-        if orden.estado == 'Entregado' and orden.garantia_meses and not orden.fecha_fin_garantia:
-            orden.activar_garantia_desde_entrega()
+        if orden.estado == 'Entregado' and orden.fecha_entrega:
+            if orden.garantia_meses:
+                # Si se cambia la duración, recalcular desde la entrega real.
+                orden.activar_garantia_desde_entrega()
+            else:
+                orden.fecha_fin_garantia = None
 
-        # PASO 5: Devolver al stock las piezas anteriores (una sola vez).
-        devolver_piezas_orden(orden, 'Devolucion por edicion')
-
-        # PASO 6: Si la orden queda cancelada, NO se re-descuentan piezas.
+        # PASO 5: Actualizar piezas por diferencia. Si solo cambian notas,
+        # técnico, fechas o estado, no se generan movimientos de inventario.
         total_piezas = 0.0
-        if nuevo_estado != 'Cancelado':
-            try:
-                # Valida stock DESPUÉS de haber devuelto las piezas anteriores
-                # y descuenta/registra movimientos de forma atómica.
-                total_piezas = consumir_piezas_orden(orden, piezas_norm)
-            except StockInsuficiente as exc:
-                db.session.rollback()
-                flash('No hay suficiente stock: ' + '; '.join(exc.errores), 'danger')
-                return redirect(url_for('ordenes.editar', id=orden.id))
-            except ValueError as exc:
-                db.session.rollback()
-                flash('Piezas inválidas: ' + str(exc), 'danger')
-                return redirect(url_for('ordenes.editar', id=orden.id))
+        try:
+            total_piezas = actualizar_piezas_orden(
+                orden, piezas_norm if nuevo_estado != 'Cancelado' else [],
+                concepto='Ajuste de piezas por edición')
+        except StockInsuficiente as exc:
+            db.session.rollback()
+            flash('No hay suficiente stock: ' + '; '.join(exc.errores), 'danger')
+            return redirect(url_for('ordenes.editar', id=orden.id))
+        except ValueError as exc:
+            db.session.rollback()
+            flash('Piezas inválidas: ' + str(exc), 'danger')
+            return redirect(url_for('ordenes.editar', id=orden.id))
+
+        # Al cerrar o cancelar la orden, las solicitudes y reservas no
+        # consumidas se liberan automáticamente para devolver disponibilidad.
+        if nuevo_estado in ('Entregado', 'Cancelado'):
+            liberar_reservas_orden(
+                orden, current_user.id,
+                'Orden entregada' if nuevo_estado == 'Entregado' else 'Orden cancelada')
 
         # PASO 7: Total = piezas (solo si no esta cancelada) + mano de obra.
         # Una orden cancelada no debe facturar nada.
@@ -399,6 +662,8 @@ def editar(id):
                                'entrega')
 
         flash('Orden ' + str(orden.numero_orden) + ' actualizada correctamente', 'success')
+        if presupuesto_invalidado:
+            flash('El presupuesto anterior quedó sustituido porque cambiaron los conceptos o importes. Emite una nueva versión para obtener aprobación.', 'warning')
         return redirect(url_for('ordenes.ver', id=orden.id))
 
     clientes = Cliente.query.filter_by(activo=1).order_by(Cliente.nombre).all()
@@ -433,7 +698,7 @@ def eliminar(id):
     
     IMPORTANTE: Se muestra una confirmación JavaScript antes de ejecutar
     """
-    orden = Orden.query.get_or_404(id)
+    orden = _obtener_orden_accesible(id)
     
     if orden.estado not in ['Recibido', 'Cancelado']:
         flash('Solo se pueden eliminar órdenes en estado "Recibido" o "Cancelado"', 'warning')
@@ -457,7 +722,7 @@ def eliminar(id):
 @rol_requerido(['administrador', 'tecnico'])
 def imprimir(id):
     """Vista para impresión de recibo/comprobante"""
-    orden = Orden.query.get_or_404(id)
+    orden = _obtener_orden_accesible(id)
     
     # Obtener configuración del taller
     from models import Configuracion
@@ -465,7 +730,8 @@ def imprimir(id):
     for c in Configuracion.query.all():
         config[c.clave] = c.valor
     
-    return render_template('ordenes/imprimir.html', orden=orden, config=config)
+    return render_template('ordenes/imprimir.html', orden=orden, config=config,
+                           historial_estados=obtener_historial_estados(orden.id))
 
 
 @ordenes_bp.route('/descargar/<int:id>')
@@ -475,14 +741,15 @@ def descargar(id):
     from services.pdf_service import pdf_service
     from models import Configuracion
 
-    orden = Orden.query.get_or_404(id)
+    orden = _obtener_orden_accesible(id)
 
     # Configuración del taller para el membrete
     config = {}
     for c in Configuracion.query.all():
         config[c.clave] = c.valor
 
-    buffer = pdf_service.generar_recibo_orden(orden, config)
+    historial_estados = obtener_historial_estados(orden.id)
+    buffer = pdf_service.generar_recibo_orden(orden, config, historial_estados)
     if buffer is None:
         flash('No se pudo generar el PDF de la orden. Intente nuevamente.', 'danger')
         return redirect(url_for('ordenes.ver', id=id))
@@ -497,7 +764,7 @@ def descargar(id):
 
 
 @ordenes_bp.route('/api/dispositivos/<int:cliente_id>')
-@rol_requerido(['administrador', 'tecnico'])
+@rol_requerido(['administrador', 'tecnico', 'recepcion'])
 def api_dispositivos(cliente_id):
     """API para obtener dispositivos de un cliente"""
     dispositivos = Dispositivo.query.filter_by(cliente_id=cliente_id).all()
@@ -530,7 +797,7 @@ def api_piezas():
 @rol_requerido(['administrador', 'tecnico'])
 def api_orden_piezas(orden_id):
     # API para obtener las piezas de una orden
-    orden = Orden.query.get_or_404(orden_id)
+    orden = _obtener_orden_accesible(orden_id)
     resultado = [{
         'id': op.id,
         'pieza_id': op.pieza_id,
@@ -541,19 +808,228 @@ def api_orden_piezas(orden_id):
     return jsonify(resultado)
 
 
+
+
+@ordenes_bp.route('/<int:id>/reingreso', methods=['GET', 'POST'])
+@rol_requerido(['administrador', 'tecnico'])
+def crear_reingreso(id):
+    """Crear una nueva orden vinculada a una reparación con garantía vigente."""
+    original = _obtener_orden_accesible(id)
+    if original.estado != 'Entregado' or not original.garantia_vigente:
+        flash('Solo se puede registrar un reingreso desde una orden entregada con garantía vigente.', 'warning')
+        return redirect(url_for('ordenes.ver', id=original.id))
+    if not original.dispositivo_id:
+        flash('La orden original no tiene un dispositivo asociado; vincúlelo antes de crear el reingreso.', 'warning')
+        return redirect(url_for('ordenes.editar', id=original.id))
+
+    if request.method == 'POST':
+        problema = (request.form.get('problema_reportado') or '').strip()
+        if not problema:
+            flash('Describa el problema por el que regresa el equipo.', 'warning')
+            return redirect(url_for('ordenes.crear_reingreso', id=original.id))
+        if len(problema) > 4000:
+            flash('La descripción del problema es demasiado extensa.', 'warning')
+            return redirect(url_for('ordenes.crear_reingreso', id=original.id))
+
+        nueva = Orden(
+            numero_orden=generar_numero_orden(),
+            fecha_entrada=date.today(),
+            cliente_id=original.cliente_id,
+            dispositivo_id=original.dispositivo_id,
+            problema_reportado=problema,
+            estado='Recibido',
+            orden_original_id=original.id,
+            tecnico_id=original.tecnico_id,
+            es_reingreso=1,
+            tipo_orden='garantia',
+            garantia_meses=0,
+            notas_internas=(
+                f'Reingreso vinculado a {original.numero_orden}. '
+                'Cobertura de garantía pendiente de evaluación técnica.'
+            ),
+        )
+        db.session.add(nueva)
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            nueva.numero_orden = generar_numero_orden()
+            db.session.add(nueva)
+            db.session.commit()
+        flash(
+            f'Reingreso {nueva.numero_orden} creado. Evalúe si la falla está cubierta; '
+            'el vínculo con la orden original no implica que el trabajo sea gratuito.',
+            'success'
+        )
+        return redirect(url_for('ordenes.ver', id=nueva.id))
+
+    return render_template('ordenes/reingreso.html', orden_original=original)
+
+
+@ordenes_bp.route('/<int:id>/piezas/solicitar', methods=['POST'])
+@rol_requerido(['administrador', 'tecnico'])
+@modulo_requerido('reservas_piezas')
+def solicitar_reserva_pieza(id):
+    orden = _obtener_orden_accesible(id)
+    try:
+        reserva, stock = solicitar_pieza(
+            orden, request.form.get('pieza_id', type=int),
+            request.form.get('cantidad'), current_user.id,
+            request.form.get('observacion'))
+        db.session.commit()
+        if reserva.estado == 'reservada':
+            flash(f'{reserva.pieza.nombre}: {reserva.cantidad:g} reservada. El stock físico no se ha descontado.', 'success')
+        else:
+            flash(f'Solicitud pendiente: {reserva.pieza.nombre}. Disponible ahora: {stock["disponible"]:g}; solicitado: {reserva.cantidad:g}.', 'warning')
+    except (ValueError, StockInsuficiente) as exc:
+        db.session.rollback()
+        flash(str(exc), 'danger')
+    return redirect(url_for('ordenes.ver', id=orden.id) + '#piezas-reservadas')
+
+
+@ordenes_bp.route('/reservas-piezas/<int:reserva_id>/<accion>', methods=['POST'])
+@rol_requerido(['administrador', 'tecnico'])
+@modulo_requerido('reservas_piezas')
+def accion_reserva_pieza(reserva_id, accion):
+    from models import ReservaPieza
+    reserva = ReservaPieza.query.get_or_404(reserva_id)
+    orden = _obtener_orden_accesible(reserva.orden_id)
+    orden_id = orden.id
+    try:
+        if accion == 'reservar':
+            reservar_solicitud(reserva, current_user.id)
+            mensaje = f'{reserva.pieza.nombre}: solicitud convertida en reserva.'
+        elif accion == 'consumir':
+            consumir_reserva(reserva, current_user.id)
+            mensaje = f'{reserva.pieza.nombre}: consumo confirmado y descontado del inventario.'
+        elif accion == 'liberar':
+            liberar_reserva(reserva, current_user.id, request.form.get('motivo'))
+            mensaje = f'{reserva.pieza.nombre}: solicitud/reserva liberada.'
+        else:
+            raise ValueError('Acción de reserva no válida.')
+        db.session.commit()
+        flash(mensaje, 'success')
+    except (ValueError, StockInsuficiente) as exc:
+        db.session.rollback()
+        flash(str(exc), 'warning')
+    return redirect(url_for('ordenes.ver', id=orden_id) + '#piezas-reservadas')
+
+
+@ordenes_bp.route('/<int:id>/presupuestos/nuevo', methods=['GET', 'POST'])
+@rol_requerido(['administrador', 'tecnico'])
+@modulo_requerido('presupuestos')
+def presupuesto_nuevo(id):
+    """Prepara y emite una nueva versión del presupuesto de una orden."""
+    orden = _obtener_orden_accesible(id)
+    if orden.estado in ('Entregado', 'Cancelado'):
+        flash('No se puede emitir un presupuesto para una orden finalizada.', 'warning')
+        return redirect(url_for('ordenes.ver', id=orden.id))
+
+    if request.method == 'POST':
+        moneda = request.form.get('moneda', 'CUP')
+        if moneda not in ('CUP', 'USD', 'MLC'):
+            flash('Moneda no permitida.', 'danger')
+            return redirect(url_for('ordenes.presupuesto_nuevo', id=orden.id))
+        try:
+            descuento = dinero(request.form.get('descuento'), 'descuento')
+            impuesto = request.form.get('impuesto_porcentaje') or '0'
+            validez = parsear_fecha_form(request.form.get('validez_hasta'), tipo='date')
+            if validez and validez < date.today():
+                raise ValueError('La validez del presupuesto no puede estar en el pasado.')
+            observaciones = (request.form.get('observaciones') or '').strip()
+            if len(observaciones) > 2000:
+                raise ValueError('Las observaciones no pueden superar 2000 caracteres.')
+            presupuesto = crear_presupuesto(
+                orden, current_user.id, moneda, descuento, impuesto,
+                validez, observaciones)
+        except ValueError as exc:
+            flash(str(exc), 'danger')
+            return redirect(url_for('ordenes.presupuesto_nuevo', id=orden.id))
+        db.session.add(presupuesto)
+        db.session.commit()
+        flash(f'Presupuesto v{presupuesto.version} creado. Registra la respuesta del cliente cuando la recibas.', 'success')
+        return redirect(url_for('ordenes.presupuesto_ver', presupuesto_id=presupuesto.id))
+
+    items = items_desde_orden(orden)
+    subtotal = sum((item['importe'] for item in items), start=Decimal('0.00'))
+    return render_template('ordenes/presupuesto_nuevo.html', orden=orden,
+                           items=items, subtotal=subtotal)
+
+
+@ordenes_bp.route('/presupuestos/<int:presupuesto_id>')
+@rol_requerido(['administrador', 'tecnico'])
+@modulo_requerido('presupuestos')
+def presupuesto_ver(presupuesto_id):
+    presupuesto = Presupuesto.query.get_or_404(presupuesto_id)
+    _obtener_orden_accesible(presupuesto.orden_id)
+    return render_template('ordenes/presupuesto_ver.html', presupuesto=presupuesto)
+
+
+@ordenes_bp.route('/presupuestos/<int:presupuesto_id>/respuesta', methods=['POST'])
+@rol_requerido(['administrador', 'tecnico'])
+@modulo_requerido('presupuestos')
+def presupuesto_respuesta(presupuesto_id):
+    """Registra la aceptación/rechazo comunicada por el cliente al taller."""
+    presupuesto = Presupuesto.query.get_or_404(presupuesto_id)
+    _obtener_orden_accesible(presupuesto.orden_id)
+    if presupuesto.estado != 'pendiente':
+        flash('Este presupuesto ya no admite una respuesta nueva.', 'warning')
+        return redirect(url_for('ordenes.presupuesto_ver', presupuesto_id=presupuesto.id))
+    decision = request.form.get('decision')
+    nombre = (request.form.get('nombre_quien_responde') or '').strip()
+    metodo = request.form.get('metodo_respuesta')
+    evidencia = (request.form.get('evidencia_respuesta') or '').strip()
+    if decision not in ('aprobado', 'rechazado'):
+        flash('La decisión debe ser aprobación o rechazo.', 'danger')
+    elif not nombre or len(nombre) > 120:
+        flash('Indica el nombre de la persona que comunicó la decisión.', 'danger')
+    elif metodo not in Presupuesto.METODOS_RESPUESTA:
+        flash('Selecciona un medio de confirmación válido.', 'danger')
+    elif len(evidencia) > 2000:
+        flash('La evidencia no puede superar 2000 caracteres.', 'danger')
+    elif decision == 'aprobado' and presupuesto.validez_hasta and date.today() > presupuesto.validez_hasta:
+        flash('El presupuesto está vencido. Emite una nueva versión antes de registrar su aprobación.', 'warning')
+    else:
+        presupuesto.estado = decision
+        presupuesto.nombre_quien_responde = nombre
+        presupuesto.metodo_respuesta = metodo
+        presupuesto.evidencia_respuesta = evidencia or None
+        presupuesto.respondido_en = datetime.now()
+        db.session.commit()
+        etiqueta = 'aprobado' if decision == 'aprobado' else 'rechazado'
+        flash(f'La respuesta del cliente quedó registrada: presupuesto {etiqueta}.', 'success')
+    return redirect(url_for('ordenes.presupuesto_ver', presupuesto_id=presupuesto.id))
+
+
+@ordenes_bp.route('/presupuestos/<int:presupuesto_id>/imprimir')
+@rol_requerido(['administrador', 'tecnico'])
+@modulo_requerido('presupuestos')
+def presupuesto_imprimir(presupuesto_id):
+    presupuesto = Presupuesto.query.get_or_404(presupuesto_id)
+    _obtener_orden_accesible(presupuesto.orden_id)
+    config = {c.clave: c.valor for c in Configuracion.query.all()}
+    return render_template('ordenes/presupuesto_imprimir.html',
+                           presupuesto=presupuesto, config=config)
+
+
 @ordenes_bp.route('/api/ordenes/<int:orden_id>/historial')
 @rol_requerido(['administrador', 'tecnico'])
 def api_orden_historial(orden_id):
-    """API para obtener el historial de estados de una orden
-    
-    NOTA: El modelo HistorialOrden no existe en models.py
-    Se devuelve un array vacío como fallback
-    """
-    return jsonify([])
+    """API de solo lectura con las transiciones auditadas de la orden."""
+    _obtener_orden_accesible(orden_id)
+    eventos = obtener_historial_estados(orden_id)
+    return jsonify([{
+        'estado': evento['estado'],
+        'etiqueta': evento['etiqueta'],
+        'estado_anterior': evento['estado_anterior'],
+        'fecha': evento['fecha'].isoformat(sep=' ', timespec='seconds'),
+        'usuario': evento['usuario'],
+        'tipo': evento['tipo'],
+    } for evento in eventos])
 
 
 @ordenes_bp.route('/estadisticas')
-@rol_requerido(['administrador', 'tecnico'])
+@rol_requerido(['administrador'])
 def estadisticas():
     """Reporte de estadísticas de órdenes"""
     from sqlalchemy import func
@@ -591,3 +1067,205 @@ def estadisticas():
                          ordenes_por_estado=ordenes_por_estado,
                          ordenes_por_tecnico=ordenes_por_tecnico,
                          ingresos_mensuales=ingresos_mensuales)
+
+
+
+
+@ordenes_bp.route('/mis-equipos')
+@rol_requerido(['cliente'])
+def mis_equipos():
+    """Inventario privado de equipos registrados por la cuenta cliente."""
+    if not current_user.cliente_id:
+        abort(403)
+
+    dispositivos = (Dispositivo.query
+                    .filter_by(cliente_id=current_user.cliente_id)
+                    .order_by(Dispositivo.marca, Dispositivo.modelo, Dispositivo.id)
+                    .all())
+    ordenes = (Orden.query
+               .filter_by(cliente_id=current_user.cliente_id)
+               .filter(Orden.dispositivo_id.isnot(None))
+               .order_by(Orden.fecha_entrada.desc(), Orden.id.desc())
+               .all())
+    ultimo_por_dispositivo = {}
+    for orden in ordenes:
+        ultimo_por_dispositivo.setdefault(orden.dispositivo_id, orden)
+
+    return render_template(
+        'ordenes/portal_cliente_equipos.html',
+        dispositivos=dispositivos,
+        ultimo_por_dispositivo=ultimo_por_dispositivo,
+    )
+
+
+@ordenes_bp.route('/mis-equipos/registrar', methods=['GET', 'POST'])
+@rol_requerido(['cliente'])
+def registrar_mis_equipos():
+    """Permite a una cuenta cliente registrar varios equipos propios de una vez.
+
+    Registrar un equipo no crea una orden de reparación ni confirma su
+    recepción física en el taller. La recepción sigue siendo un proceso aparte.
+    """
+    if not current_user.cliente_id:
+        abort(403)
+
+    tipos = ['Láser', 'Inyección de tinta', 'Matricial', 'Multifuncional']
+    max_equipos = 20
+
+    if request.method == 'POST':
+        marcas = request.form.getlist('marca[]')
+        modelos = request.form.getlist('modelo[]')
+        tipos_enviados = request.form.getlist('tipo[]')
+        series = request.form.getlist('numero_serie[]')
+        problemas = request.form.getlist('problema_frecuente[]')
+        observaciones = request.form.getlist('observaciones[]')
+        total_filas = max(map(len, (
+            marcas, modelos, tipos_enviados, series, problemas, observaciones
+        )), default=0)
+
+        filas = []
+        errores = []
+        nuevos = []
+        series_vistas = set()
+
+        if total_filas > max_equipos:
+            errores.append(f'Puedes registrar hasta {max_equipos} equipos por operación.')
+        else:
+            for indice in range(total_filas):
+                valores = [
+                    lista[indice].strip() if indice < len(lista) else ''
+                    for lista in (marcas, modelos, tipos_enviados, series,
+                                  problemas, observaciones)
+                ]
+                marca, modelo, tipo, serie, problema, nota = valores
+                if not any(valores):
+                    continue
+                filas.append({
+                    'marca': marca, 'modelo': modelo, 'tipo': tipo,
+                    'numero_serie': serie, 'problema_frecuente': problema,
+                    'observaciones': nota,
+                })
+                if not marca:
+                    errores.append(f'Equipo {indice + 1}: indica la marca.')
+                if tipo not in tipos:
+                    errores.append(f'Equipo {indice + 1}: selecciona un tipo válido.')
+                if serie:
+                    clave_serie = serie.casefold()
+                    if clave_serie in series_vistas:
+                        errores.append(f'El número de serie {serie} está repetido en este registro.')
+                    series_vistas.add(clave_serie)
+                nuevos.append((marca, modelo, tipo, serie, problema, nota))
+
+            if not nuevos:
+                errores.append('Añade al menos un equipo antes de guardar.')
+
+        if not errores:
+            series_consultadas = [fila[3] for fila in nuevos if fila[3]]
+            if series_consultadas:
+                existentes = (Dispositivo.query
+                              .filter(db.func.lower(Dispositivo.numero_serie).in_(
+                                  [serie.casefold() for serie in series_consultadas]
+                              ))
+                              .all())
+                if existentes:
+                    series_ocupadas = {d.numero_serie.casefold() for d in existentes}
+                    for serie in series_consultadas:
+                        if serie.casefold() in series_ocupadas:
+                            errores.append(
+                                f'El número de serie {serie} ya está registrado. '
+                                'Comprueba los datos o contacta con recepción.'
+                            )
+
+        if errores:
+            for error in errores:
+                flash(error, 'warning')
+            return render_template(
+                'ordenes/portal_cliente_registrar_equipos.html',
+                tipos=tipos,
+                filas=filas or [{}],
+                max_equipos=max_equipos,
+            ), 400
+
+        try:
+            for marca, modelo, tipo, serie, problema, nota in nuevos:
+                db.session.add(Dispositivo(
+                    cliente_id=current_user.cliente_id,
+                    marca=marca,
+                    modelo=modelo or None,
+                    tipo=tipo,
+                    numero_serie=serie or None,
+                    problema_frecuente=problema or None,
+                    observaciones=nota or None,
+                ))
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            flash('No se pudieron guardar los equipos. Revisa si algún número de serie ya está registrado.', 'danger')
+            return render_template(
+                'ordenes/portal_cliente_registrar_equipos.html',
+                tipos=tipos,
+                filas=filas,
+                max_equipos=max_equipos,
+            ), 409
+
+        flash(f'Se registraron {len(nuevos)} equipo(s) en tu inventario.', 'success')
+        return redirect(url_for('ordenes.mis_equipos'))
+
+    return render_template(
+        'ordenes/portal_cliente_registrar_equipos.html',
+        tipos=tipos,
+        filas=[{}],
+        max_equipos=max_equipos,
+    )
+
+
+@ordenes_bp.route('/mis-ordenes')
+@rol_requerido(['cliente'])
+def mis_ordenes():
+    """Portal de consulta: solo órdenes de la ficha vinculada a la cuenta."""
+    if not current_user.cliente_id:
+        abort(403)
+    pagina = request.args.get('pagina', 1, type=int)
+    estado = (request.args.get('estado') or '').strip()
+    query = Orden.query.filter_by(cliente_id=current_user.cliente_id)
+    if estado in ESTADOS_VALIDOS:
+        query = query.filter_by(estado=estado)
+    ordenes_pagina = query.order_by(Orden.fecha_entrada.desc(), Orden.id.desc()).paginate(
+        page=max(pagina, 1), per_page=15, error_out=False)
+    return render_template('ordenes/portal_cliente_lista.html',
+                           ordenes=ordenes_pagina, estado_seleccionado=estado,
+                           estados=ESTADOS_VALIDOS)
+
+
+@ordenes_bp.route('/mis-ordenes/<int:id>')
+@rol_requerido(['cliente'])
+def detalle_cliente(id):
+    """Detalle público seguro; nunca entrega notas ni importes internos."""
+    if not current_user.cliente_id:
+        abort(403)
+    orden = Orden.query.filter_by(id=id, cliente_id=current_user.cliente_id).first_or_404()
+    historial = obtener_historial_estados(orden.id)
+    fotos = [foto for foto in orden.fotos if foto.tipo in ('recepcion', 'entrega')]
+    return render_template('ordenes/portal_cliente_detalle.html',
+                           orden=orden, historial=historial, fotos=fotos)
+
+
+@ordenes_bp.route('/foto/<int:foto_id>')
+@rol_requerido(['administrador', 'tecnico', 'cliente'])
+def foto_archivo(foto_id):
+    """Sirve fotos privadas comprobando siempre la propiedad de la orden."""
+    foto = OrdenFoto.query.get_or_404(foto_id)
+    orden = db.session.get(Orden, foto.orden_id)
+    if orden is None:
+        abort(404)
+    if current_user.rol == 'tecnico':
+        if not current_user.tecnico_id or orden.tecnico_id != current_user.tecnico_id:
+            abort(404)
+    if current_user.rol == 'cliente':
+        if not current_user.cliente_id or orden.cliente_id != current_user.cliente_id:
+            abort(404)
+    from services import fotos_service
+    archivo = fotos_service._ruta_absoluta_segura(foto.nombre_archivo)
+    if not archivo or not os.path.isfile(archivo):
+        abort(404)
+    return send_file(archivo, as_attachment=False, conditional=True, max_age=0)

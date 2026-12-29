@@ -40,6 +40,8 @@
                             {{ pieza.cantidad }} {{ pieza.unidad }}
                         </span>
                     </p>
+                    <p><strong>Reservado para órdenes:</strong> {{ '%.3g'|format(stock.reservado) }} {{ pieza.unidad }}</p>
+                    <p><strong>Disponible para nuevas órdenes:</strong> <span class="fw-semibold">{{ '%.3g'|format(stock.disponible) }} {{ pieza.unidad }}</span></p>
                     <p><strong>Stock Mínimo:</strong> {{ pieza.cantidad_minima }} {{ pieza.unidad }}</p>
                     <hr>
                     <p><strong>Precio Costo:</strong> ${{ "%.2f"|format(pieza.precio_costo) }}</p>
@@ -63,7 +65,7 @@
                         {% endif %}
                     </p>
                     <p><strong>Última Actualización:</strong> {{ pieza.fecha_actualizacion or 'N/A' }}</p>
-                    {% if pieza.cantidad <= pieza.cantidad_minima %}
+                    {% if stock.disponible <= pieza.cantidad_minima %}
                     <div class="alert alert-warning mt-3">
                         ⚠️ ¡Stock por debajo del mínimo!
                     </div>

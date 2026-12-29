@@ -75,7 +75,20 @@ def create_app(config_name=None):
         except Exception as exc:
             # La configuración es opcional: nunca debe romper el render.
             app.logger.warning('No se pudo cargar la configuración: %s', exc)
-        return {'config_taller': config}
+        from services.modulos_service import obtener_modulos
+        modulos = obtener_modulos()
+        reservas_pendientes_nav = 0
+        if current_user.is_authenticated and current_user.rol == 'administrador' and modulos.get('reservas_piezas'):
+            try:
+                from models import ReservaPieza
+                reservas_pendientes_nav = ReservaPieza.query.filter_by(estado='solicitada').count()
+            except Exception as exc:
+                app.logger.warning('No se pudo contar solicitudes pendientes: %s', exc)
+        return {
+            'config_taller': config,
+            'modulos': modulos,
+            'reservas_pendientes_nav': reservas_pendientes_nav,
+        }
 
     # Helpers de fechas disponibles en TODAS las plantillas sin pasarlos por render_template
     from models import fecha_input, datetime_input, fmt_fecha, fmt_fecha_hora
@@ -177,6 +190,9 @@ def register_main_routes(app):
         # ESTADÍSTICAS SEGÚN ROL DEL USUARIO
         # ==========================================
         rol = current_user.rol
+        if rol == 'recepcion':
+            from flask import redirect, url_for
+            return redirect(url_for('recepcion.index'))
         
         # Inicializar contexto base
         context = {
@@ -277,16 +293,21 @@ def register_main_routes(app):
             context['total_tributos'] = context['isip_calculado'] + context['seguridad_social']
         
         elif rol == 'tecnico':
-            # ===== TÉCNICO: Solo reparaciones y dispositivos =====
-            context['total_ordenes_activas'] = Orden.query.filter(
-                Orden.estado.in_(['Recibido', 'En diagnostico', 'Esperando piezas', 'En reparacion', 'Listo para entregar'])
-            ).count()
-            context['ordenes_pendientes_diagnostico'] = Orden.query.filter_by(estado='En diagnostico').count()
-            context['ordenes_listas_entregar'] = Orden.query.filter_by(estado='Listo para entregar').count()
-            context['piezas_stock_bajo'] = Pieza.query.filter(Pieza.cantidad <= Pieza.cantidad_minima).count()
-            context['total_dispositivos'] = Dispositivo.query.count()
-            context['total_piezas'] = Pieza.query.count()
-            context['ultimas_ordenes'] = Orden.query.order_by(Orden.fecha_entrada.desc()).limit(5).all()
+            # El panel y los listados se limitan a la ficha técnica vinculada a la cuenta.
+            if current_user.tecnico_id:
+                propias = Orden.query.filter_by(tecnico_id=current_user.tecnico_id)
+                context['fecha_hoy'] = date.today()
+                context['mis_ordenes_tecnico'] = propias.order_by(
+                    Orden.fecha_prevista.is_(None), Orden.fecha_prevista.asc(),
+                    Orden.fecha_entrada.asc(), Orden.id.asc()).limit(30).all()
+                context['total_ordenes_activas'] = propias.filter(Orden.estado.in_(['Recibido', 'En diagnostico', 'Esperando piezas', 'En reparacion', 'Listo para entregar'])).count()
+                context['ordenes_pendientes_diagnostico'] = propias.filter_by(estado='En diagnostico').count()
+                context['ordenes_esperando_piezas'] = propias.filter_by(estado='Esperando piezas').count()
+                context['ordenes_en_reparacion'] = propias.filter_by(estado='En reparacion').count()
+                context['ordenes_listas_entregar'] = propias.filter_by(estado='Listo para entregar').count()
+            else:
+                context['mis_ordenes_tecnico'] = []
+                context['tecnico_sin_vincular'] = True
         
         elif rol == 'proveedor':
             # ===== PROVEEDOR: Solo inventario =====

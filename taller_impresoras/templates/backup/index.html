@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="container-fluid">
-    <h1 class="mb-4">💾 Copia de Seguridad y Restauración</h1>
+    <h1 class="page-title mb-4"><i class="bi bi-hdd-stack page-title-icon" aria-hidden="true"></i> Copia de Seguridad y Restauración</h1>
     
     <!-- Estado actual -->
     <div class="card mb-4">
@@ -30,6 +30,16 @@
                     <form action="{{ url_for('backup.crear') }}" method="POST">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn btn-success btn-lg w-100">Crear Respaldo Ahora</button>
+                    </form>
+                    <hr>
+                    <p class="mb-2"><strong>Respaldo integral (recomendado)</strong></p>
+                    <p class="small text-muted">Incluye la base de datos y las fotografías/archivos guardados en el taller. La restauración web actual sigue aceptando archivos .db; conserva este ZIP para recuperar también las fotos.</p>
+                    <form action="{{ url_for('backup.descargar_completo') }}" method="POST" data-backup-download>
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-outline-success w-100" data-backup-download-button>
+                            <i class="bi bi-file-earmark-zip me-1" aria-hidden="true"></i>
+                            Descargar respaldo completo (.zip)
+                        </button>
                     </form>
                 </div>
             </div>
@@ -66,6 +76,24 @@
                     <input type="file" name="archivo" class="form-control" accept=".db" required>
                 </div>
                 <button type="submit" class="btn btn-warning">Restaurar Base de Datos</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Restaurar respaldo integral -->
+    <div class="card mb-4">
+        <div class="card-header bg-warning">
+            <h5 class="mb-0">Restaurar respaldo integral (.zip)</h5>
+        </div>
+        <div class="card-body">
+            <p class="alert alert-warning"><strong>Atención:</strong> reemplazará la base de datos y la carpeta de fotografías/archivos. Antes de restaurar se crea una copia integral del estado actual.</p>
+            <form action="{{ url_for('backup.restaurar_completo') }}" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="mb-3">
+                    <label for="archivo_completo" class="form-label">Seleccione el respaldo integral (.zip)</label>
+                    <input type="file" id="archivo_completo" name="archivo_completo" class="form-control" accept=".zip,application/zip" required>
+                </div>
+                <button type="submit" class="btn btn-warning" onclick="return confirm('¿Está seguro? Se reemplazarán la base de datos y las fotografías actuales.');">Restaurar base de datos y fotos</button>
             </form>
         </div>
     </div>

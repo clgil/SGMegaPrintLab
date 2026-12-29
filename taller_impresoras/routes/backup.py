@@ -12,6 +12,7 @@ Seguridad / integridad:
 - Los nombres de archivo se normalizan a `basename` para evitar path traversal.
 """
 import os
+import re
 import uuid
 
 from flask import (Blueprint, current_app, flash, redirect, render_template,
@@ -20,7 +21,9 @@ from flask import (Blueprint, current_app, flash, redirect, render_template,
 from models import db, Configuracion
 from routes.decorators import rol_requerido
 from services.backup_service import (PREFIJO_BACKUP, crear_backup,
-                                     listar_backups, restaurar_backup)
+                                     crear_backup_completo,
+                                     listar_backups, restaurar_backup,
+                                     restaurar_backup_completo)
 
 backup_bp = Blueprint('backup', __name__, template_folder='../templates')
 
@@ -68,6 +71,35 @@ def crear():
 
     except Exception as exc:
         flash(f'Error al crear respaldo: {exc}', 'danger')
+        return redirect(url_for('backup.index'))
+
+
+@backup_bp.route('/descargar-completo', methods=['POST'])
+@rol_requerido(['administrador'])
+def descargar_completo():
+    """Genera y descarga un respaldo integral con base de datos y uploads."""
+    try:
+        db_path = _db_path()
+        if not db_path or not os.path.isfile(db_path):
+            flash('No se encontró la base de datos activa.', 'danger')
+            return redirect(url_for('backup.index'))
+        from services import fotos_service
+        uploads_dir = fotos_service._base_uploads()
+        ruta = crear_backup_completo(db_path, _backup_dir(), uploads_dir)
+        respuesta = send_file(
+            ruta, as_attachment=True, download_name=os.path.basename(ruta),
+            mimetype='application/zip')
+        # Señal para que la interfaz quite el estado de carga cuando el
+        # navegador haya recibido la respuesta de descarga.
+        token = request.form.get('download_token', '')
+        if re.fullmatch(r'[A-Za-z0-9_-]{1,80}', token):
+            respuesta.set_cookie(
+                'backup_download_token', token, max_age=60, path='/',
+                httponly=False, secure=request.is_secure, samesite='Lax')
+        return respuesta
+    except Exception:
+        current_app.logger.exception('No se pudo crear el respaldo integral')
+        flash('No se pudo crear el respaldo integral. Revise los registros del sistema.', 'danger')
         return redirect(url_for('backup.index'))
 
 
@@ -157,6 +189,42 @@ def restaurar():
     except Exception as exc:
         flash(f'Error al restaurar respaldo: {exc}', 'danger')
         return redirect(url_for('backup.index'))
+
+
+@backup_bp.route('/restaurar-completo', methods=['POST'])
+@rol_requerido(['administrador'])
+def restaurar_completo():
+    """Restaura un ZIP integral validado, incluyendo fotografías y archivos."""
+    archivo = request.files.get('archivo_completo')
+    if not archivo or not archivo.filename or not archivo.filename.lower().endswith('.zip'):
+        flash('Seleccione un respaldo integral .zip válido.', 'warning')
+        return redirect(url_for('backup.index'))
+    db_path = _db_path()
+    if not db_path or not os.path.isfile(db_path):
+        flash('No se encontró la base de datos activa.', 'danger')
+        return redirect(url_for('backup.index'))
+
+    backup_dir = _backup_dir()
+    os.makedirs(backup_dir, exist_ok=True)
+    temporal = os.path.join(backup_dir, 'restauracion_integral_' + uuid.uuid4().hex + '.zip')
+    try:
+        archivo.save(temporal)
+        from services import fotos_service
+        uploads_dir = fotos_service._base_uploads()
+        seguridad = restaurar_backup_completo(
+            db_path, temporal, backup_dir, uploads_dir,
+            desconectar=lambda: (db.session.remove(), db.engine.dispose()))
+        flash('Respaldo integral restaurado y verificado. Copia del estado anterior: '
+              + os.path.basename(seguridad), 'success')
+    except (ValueError, RuntimeError) as exc:
+        flash('No se pudo restaurar el respaldo integral: ' + str(exc), 'danger')
+    except Exception:
+        current_app.logger.exception('Error al restaurar el respaldo integral')
+        flash('Ocurrió un error al restaurar el respaldo integral. Revise los registros.', 'danger')
+    finally:
+        if os.path.exists(temporal):
+            os.remove(temporal)
+    return redirect(url_for('backup.index'))
 
 
 @backup_bp.route('/listar')
@@ -259,3 +327,21 @@ def configuracion():
         config[c.clave] = c.valor
 
     return render_template('backup/configuracion.html', config=config)
+
+
+@backup_bp.route('/modulos', methods=['GET', 'POST'])
+@rol_requerido(['administrador'])
+def modulos():
+    """Administración de módulos opcionales; no elimina datos al desactivar."""
+    from services.modulos_service import MODULOS, obtener_modulos, guardar_modulos
+    if request.method == 'POST':
+        try:
+            guardar_modulos(request.form)
+            flash('Configuración de módulos actualizada. Los datos históricos se conservan.', 'success')
+        except ValueError as exc:
+            db.session.rollback()
+            flash(str(exc), 'warning')
+        return redirect(url_for('backup.modulos'))
+    return render_template('backup/modulos.html',
+                           catalogo_modulos=MODULOS,
+                           modulos=obtener_modulos())

@@ -525,3 +525,15 @@ main.hoja {
         border: 2px solid #000;
     }
 }
+
+
+/* Trazabilidad incluida en el comprobante impreso. */
+.seccion-historial { margin: 16px 0; }
+.tabla-historial { width: 100%; border-collapse: collapse; font-size: 10px; }
+.tabla-historial th, .tabla-historial td { border: 1px solid #D1D5DB; padding: 6px 8px; text-align: left; vertical-align: top; }
+.tabla-historial th { background: #F3F4F6; font-weight: 700; }
+.tabla-historial small { display: block; color: #4B5563; }
+@media print {
+    .seccion-historial, .tabla-historial tr { break-inside: avoid; page-break-inside: avoid; }
+    .tabla-historial th { color: #000; background: none; border-bottom: 2px solid #000; }
+}

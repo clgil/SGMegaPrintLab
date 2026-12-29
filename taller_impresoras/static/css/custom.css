@@ -3439,3 +3439,637 @@ body.dark-mode .btn-outline:hover {
     right: 1rem;
     z-index: 10;
 }
+
+
+/* ============================================================
+   FASE 2 · Listado de órdenes adaptado a móvil
+   Usa los mismos tokens de tema claro/oscuro del sistema visual.
+   ============================================================ */
+.order-mobile-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    color: var(--text-primary);
+}
+
+.order-mobile-card__eyebrow {
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.order-mobile-card__number {
+    display: block;
+    font-size: var(--font-size-lg);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.order-mobile-card__meta {
+    display: grid;
+    gap: .45rem;
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+}
+
+.order-mobile-card__meta > div {
+    display: flex;
+    align-items: flex-start;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.order-mobile-card__meta .bi {
+    flex: 0 0 1rem;
+    margin-top: .15rem;
+    color: var(--text-muted);
+}
+
+.order-mobile-card__actions .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 calc(50% - .5rem);
+    min-height: 40px;
+}
+
+@media (max-width: 380px) {
+    .order-mobile-card__actions .btn {
+        flex-basis: 100%;
+    }
+}
+
+
+/* Ajustes detectados durante la inspección real en Brave */
+.orders-table {
+    min-width: 850px;
+}
+
+.orders-table th,
+.orders-table td {
+    vertical-align: middle;
+}
+
+.orders-table th:first-child,
+.orders-table td:first-child,
+.orders-table th:nth-child(2),
+.orders-table td:nth-child(2) {
+    white-space: nowrap;
+}
+
+.orders-table td:last-child {
+    min-width: 155px;
+    white-space: nowrap;
+}
+
+@media (max-width: 767.98px) {
+    .orders-list-card-body {
+        padding: 1rem;
+    }
+
+    .orders-mobile-list .order-mobile-card {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .orders-mobile-list .order-mobile-card__number {
+        overflow-wrap: anywhere;
+    }
+}
+
+.orders-table .order-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    margin: 0 3px 3px 0;
+}
+
+/* El panel lateral reduce el ancho útil: priorizar cliente y equipo en laptops */
+@media (min-width: 768px) and (max-width: 1399.98px) {
+    .orders-table th:nth-child(6),
+    .orders-table td:nth-child(6) {
+        display: none !important;
+    }
+}
+
+/* Listados móviles: tarjetas compactas para evitar tablas con scroll lateral. */
+.inventory-mobile-card,
+.clients-mobile-card,
+.technicians-mobile-card {
+    border-color: var(--border-color);
+    background: var(--bg-card);
+}
+
+.inventory-mobile-card--low {
+    border-left: 4px solid var(--danger, #dc3545);
+}
+
+.inventory-mobile-card__stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .75rem;
+}
+
+.inventory-mobile-card__stats > div,
+.clients-mobile-card__details > div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: .15rem;
+}
+
+.inventory-mobile-card__stats span,
+.clients-mobile-card__details dt {
+    color: var(--text-muted, #6c757d);
+    font-size: .75rem;
+    font-weight: 500;
+}
+
+.inventory-mobile-card__stats strong,
+.clients-mobile-card__details dd {
+    color: var(--text-primary);
+    font-size: .875rem;
+    font-weight: 600;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.inventory-mobile-card__wide {
+    grid-column: 1 / -1;
+}
+
+.clients-mobile-card__details {
+    display: grid;
+    gap: .65rem;
+}
+
+@media (max-width: 380px) {
+    .inventory-mobile-card__stats {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .inventory-mobile-card__wide {
+        grid-column: auto;
+    }
+}
+
+.inventory-mobile-card .btn,
+.clients-mobile-card .btn,
+.technicians-mobile-card .btn {
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+}
+
+/* Fotos de órdenes: cuadrícula fluida y controles cómodos en móvil. */
+.fotos-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: .75rem;
+}
+
+.fotos-grid .foto-item {
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--border-color, #dee2e6);
+    border-radius: .75rem;
+    background: var(--bg-card, #fff);
+}
+
+.fotos-grid .foto-item img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+}
+
+.fotos-grid .foto-tipo {
+    display: block;
+    padding: .35rem .5rem;
+    font-size: .75rem;
+    overflow-wrap: anywhere;
+}
+
+.foto-subida .form-control[type="file"] {
+    min-height: 48px;
+    padding: .65rem;
+}
+
+.foto-subida button[type="submit"],
+[data-share-order-pdf] {
+    min-height: 42px;
+}
+
+@media (max-width: 575.98px) {
+    #fotos .card-body { padding: 1rem; }
+    #fotos .row.g-4 { --bs-gutter-x: .75rem; }
+    .fotos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .foto-subida { padding: .85rem; border: 1px solid var(--border-color, #dee2e6); border-radius: .75rem; }
+    .page-heading [data-share-order-pdf] { flex: 1 1 100%; }
+}
+
+.card-body input[type="file"][data-preview-fotos] {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+
+/* Detalle de orden: jerarquía visual y línea de tiempo de reparación. */
+.order-progress-card { border: 1px solid var(--border-color, #dee2e6); }
+.order-progress-card > .card-header { background: var(--bg-card, #fff); padding: 1rem 1.25rem; }
+.order-current-state { white-space: nowrap; }
+.order-timeline { list-style: none; margin: 0; padding: 0; }
+.order-timeline-item { position: relative; display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); gap: .85rem; padding: 0 0 1.35rem; }
+.order-timeline-item:not(:last-child)::before { content: ""; position: absolute; left: 1.05rem; top: 2.1rem; bottom: -.15rem; width: 2px; background: var(--border-color, #dee2e6); }
+.order-timeline-marker { position: relative; z-index: 1; display: grid; place-items: center; width: 2.15rem; height: 2.15rem; border: 1px solid var(--border-color, #ced4da); border-radius: 50%; background: var(--bg-card, #fff); color: var(--bs-primary, #0d6efd); }
+.order-timeline-item.is-current .order-timeline-marker { color: #fff; background: var(--bs-primary, #0d6efd); border-color: var(--bs-primary, #0d6efd); box-shadow: 0 0 0 4px rgba(13,110,253,.12); }
+.order-timeline-content { min-width: 0; padding: .15rem 0 0; }
+.order-timeline-content time { color: var(--text-muted, #6c757d); font-size: .82rem; white-space: nowrap; }
+.order-timeline-empty { padding: .85rem 1rem; border: 1px dashed var(--border-color, #ced4da); border-radius: .65rem; color: var(--text-muted, #6c757d); }
+@media (max-width: 575.98px) {
+    .order-progress-card > .card-header { align-items: flex-start !important; padding: .9rem 1rem; }
+    .order-timeline-item { gap: .65rem; }
+    .order-timeline-content time { white-space: normal; }
+}
+
+
+/* Espacios de trabajo diarios: recepción y técnico. */
+.reception-page .page-title,
+.reception-page .card-header h2 { letter-spacing: -.025em; }
+.reception-page .stat-card { min-height: 108px; transition: transform .16s ease, box-shadow .16s ease; }
+.reception-page a:hover .stat-card { transform: translateY(-2px); box-shadow: 0 .5rem 1.25rem rgba(20, 35, 55, .09); }
+.reception-page .card { border-color: var(--border-color, #e1e6ed); border-radius: .9rem; overflow: hidden; }
+.reception-page .card-header { padding: 1rem 1.15rem; background: var(--bg-card, #fff); }
+.reception-order-card { border-left: 3px solid transparent; transition: background-color .15s ease, border-color .15s ease; }
+.reception-order-card:hover { background: var(--bs-tertiary-bg, #f8f9fa); border-left-color: var(--bs-primary, #0d6efd); }
+.reception-page .btn { min-height: 40px; }
+.reception-page .btn-lg { min-height: 48px; }
+.technician-work-item { border-left: 3px solid transparent; transition: background-color .15s ease, border-color .15s ease; }
+.technician-work-item:hover { border-left-color: var(--bs-primary, #0d6efd); }
+@media (max-width: 575.98px) {
+  .reception-page .page-title { font-size: 1.55rem; }
+  .reception-page > .d-flex:first-child { align-items: stretch !important; }
+  .reception-page > .d-flex:first-child > .d-flex { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reception-page > .d-flex:first-child > .d-flex .btn:last-child { grid-column: 1 / -1; }
+  .reception-page .card-header { padding: .85rem 1rem; }
+  .reception-order-card .btn { min-height: 42px; }
+}
+
+
+/* ============================================================
+   Registro de cuenta · flujo progresivo accesible
+   Conserva los tokens globales de MegaPrint Lab.
+   ============================================================ */
+.signup-page {
+    width: min(100%, 680px);
+    margin: clamp(1rem, 4vw, 3rem) auto;
+    padding: 0 0 2rem;
+}
+.signup-card {
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-xl);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-elevated);
+}
+.signup-card__header {
+    padding: clamp(1.35rem, 4vw, 2rem) clamp(1.25rem, 4vw, 2.25rem) 1.1rem;
+    text-align: center;
+}
+.signup-brand-mark {
+    display: grid;
+    place-items: center;
+    width: 54px;
+    height: 54px;
+    margin: 0 auto 1rem;
+    border-radius: 16px;
+    background: var(--primary-light);
+    color: var(--primary);
+    font-size: 1.45rem;
+}
+body.dark-mode .signup-brand-mark {
+    background: rgba(96, 165, 250, .14);
+    color: #93c5fd;
+}
+.signup-eyebrow {
+    margin: 0 0 .45rem;
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+    font-weight: 750;
+    letter-spacing: .12em;
+}
+.signup-card__header h1 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: clamp(1.55rem, 4vw, 2rem);
+    font-weight: 750;
+    letter-spacing: -.035em;
+}
+.signup-intro {
+    max-width: 480px;
+    margin: .55rem auto 0;
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
+}
+.signup-progress {
+    padding: .25rem clamp(1.25rem, 4vw, 2.25rem) 1.25rem;
+}
+.signup-progress__meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: .55rem;
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+    font-weight: 650;
+}
+.signup-progress__meta span:last-child { color: var(--primary); }
+.signup-progress__track {
+    height: 6px;
+    overflow: hidden;
+    border-radius: var(--radius-full);
+    background: var(--gray-200);
+}
+body.dark-mode .signup-progress__track { background: var(--gray-700); }
+.signup-progress__track > span {
+    display: block;
+    width: 50%;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--primary);
+    transition: width var(--transition-slow);
+}
+.signup-step-markers {
+    display: flex;
+    justify-content: space-between;
+    margin: .8rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+.signup-step-markers li {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+    font-weight: 650;
+}
+.signup-step-markers li > span {
+    display: grid;
+    place-items: center;
+    width: 25px;
+    height: 25px;
+    border: 1px solid var(--gray-400);
+    border-radius: 50%;
+    background: var(--bg-card);
+    color: var(--text-secondary);
+    font-size: .72rem;
+}
+.signup-step-markers li.is-current { color: var(--primary); }
+.signup-step-markers li.is-current > span,
+.signup-step-markers li.is-complete > span {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: #fff;
+}
+.signup-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: .7rem;
+    margin: 0 clamp(1.25rem, 4vw, 2.25rem) 1.25rem;
+    padding: .85rem 1rem;
+    border: 1px solid rgba(37, 99, 235, .16);
+    border-radius: var(--radius-md);
+    background: var(--primary-light);
+    color: var(--gray-800);
+    font-size: var(--font-size-xs);
+    line-height: 1.55;
+}
+.signup-notice i {
+    flex: 0 0 auto;
+    margin-top: .05rem;
+    color: var(--primary);
+    font-size: 1rem;
+}
+body.dark-mode .signup-notice {
+    border-color: rgba(96, 165, 250, .2);
+    background: rgba(37, 99, 235, .13);
+    color: var(--gray-100);
+}
+body.dark-mode .signup-notice i { color: #93c5fd; }
+.signup-form { padding: 0 clamp(1.25rem, 4vw, 2.25rem); }
+.signup-stage {
+    overflow: hidden;
+    height: auto;
+    transition: height var(--transition-slow);
+}
+.signup-panel {
+    opacity: 0;
+    transform: translateY(9px);
+    transition: opacity var(--transition-base), transform var(--transition-base);
+}
+.signup-panel.is-active {
+    opacity: 1;
+    transform: translateY(0);
+}
+.signup-panel[hidden] { display: none !important; }
+.signup-panel__heading {
+    display: flex;
+    align-items: flex-start;
+    gap: .85rem;
+    margin: .15rem 0 1.35rem;
+}
+.signup-panel__number {
+    display: grid;
+    place-items: center;
+    flex: 0 0 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--primary-light);
+    color: var(--primary);
+    font-size: var(--font-size-sm);
+    font-weight: 800;
+}
+body.dark-mode .signup-panel__number {
+    background: rgba(96, 165, 250, .14);
+    color: #93c5fd;
+}
+.signup-panel__heading h2 {
+    margin: 0 0 .25rem;
+    color: var(--text-primary);
+    font-size: 1.08rem;
+    font-weight: 720;
+    line-height: 1.35;
+}
+.signup-panel__heading p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+    line-height: 1.5;
+}
+.signup-form .form-label {
+    margin-bottom: .4rem;
+    color: var(--text-primary);
+    font-size: var(--font-size-sm);
+    font-weight: 650;
+}
+.signup-form .form-control,
+.signup-form .form-select {
+    min-height: 48px;
+    border-color: var(--input-border);
+    border-radius: var(--radius-md);
+    background-color: var(--bg-input);
+    color: var(--text-primary);
+}
+.signup-form textarea.form-control { min-height: 76px; }
+.signup-form .form-control::placeholder { color: var(--text-muted); opacity: 1; }
+.signup-form .form-control:focus,
+.signup-form .form-select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .15);
+}
+.signup-form .form-text {
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+    line-height: 1.5;
+}
+.signup-security-note {
+    display: flex;
+    gap: .65rem;
+    align-items: flex-start;
+    margin: .25rem 0 .5rem;
+    padding: .8rem .9rem;
+    border-radius: var(--radius-md);
+    background: var(--bg-body);
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+    line-height: 1.55;
+}
+.signup-security-note i { color: var(--success); font-size: 1rem; }
+.signup-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1.4rem;
+    padding: 1.1rem 0 1.35rem;
+    border-top: 1px solid var(--border-color);
+}
+.signup-back-login {
+    padding-left: 0;
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+    text-decoration: none;
+}
+.signup-back-login:hover { color: var(--primary); text-decoration: underline; }
+.signup-actions__buttons { display: flex; gap: .55rem; }
+.signup-button {
+    min-height: 48px;
+    padding: .7rem 1.1rem;
+    border-radius: var(--radius-md);
+    font-weight: 680;
+    white-space: nowrap;
+}
+.signup-card__footer {
+    padding: 1rem 1.25rem;
+    border-top: 1px solid var(--border-color);
+    background: var(--bg-body);
+    color: var(--text-secondary);
+    text-align: center;
+    font-size: var(--font-size-xs);
+}
+.signup-card__footer a { color: var(--primary); font-weight: 700; text-decoration: none; }
+.signup-card__footer a:hover { text-decoration: underline; }
+.signup-form :focus-visible,
+.signup-card a:focus-visible,
+.signup-card button:focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 3px;
+}
+@media (max-width: 575.98px) {
+    .signup-page { margin: .5rem auto 1.25rem; }
+    .signup-card { border-radius: var(--radius-lg); }
+    .signup-card__header { padding-top: 1.25rem; }
+    .signup-actions { align-items: stretch; flex-direction: column-reverse; }
+    .signup-actions__buttons { display: grid; grid-template-columns: 1fr 1fr; }
+    .signup-actions__buttons [hidden] { display: none !important; }
+    .signup-button { width: 100%; }
+    .signup-back-login { align-self: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .signup-progress__track > span,
+    .signup-stage,
+    .signup-panel {
+        transition: none !important;
+        animation: none !important;
+    }
+    .signup-panel { transform: none !important; }
+}
+
+
+/* Portal cliente: registro múltiple de equipos */
+.portal-equipment-batch .form-control,
+.portal-equipment-batch .form-select {
+    min-height: 48px;
+}
+.portal-equipment-batch textarea.form-control {
+    min-height: 76px;
+}
+.portal-equipment-batch .btn {
+    min-height: 48px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    touch-action: manipulation;
+}
+.portal-equipment-batch .equipo-registro {
+    border-color: var(--border-color) !important;
+    background: var(--bg-card);
+}
+.portal-equipment-batch .equipo-numero {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    margin-right: .35rem;
+    border-radius: 50%;
+    background: var(--primary-light);
+    color: var(--primary);
+    font-size: .8rem;
+    font-weight: 750;
+}
+body.dark-mode .portal-equipment-batch .equipo-numero {
+    background: rgba(96, 165, 250, .14);
+    color: #93c5fd;
+}
+@media (max-width: 575.98px) {
+    .portal-equipment-batch > .d-flex:first-child {
+        align-items: flex-start !important;
+    }
+    .portal-equipment-batch .d-flex.flex-wrap.gap-2 > .btn {
+        flex: 1 1 auto;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .portal-equipment-batch *,
+    .portal-equipment-batch *::before,
+    .portal-equipment-batch *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}

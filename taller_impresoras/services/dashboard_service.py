@@ -80,6 +80,7 @@ class DashboardService:
         stats['usuarios_por_rol'] = {
             'administrador': Usuario.query.filter_by(rol='administrador', activo=1).count(),
             'tecnico': Usuario.query.filter_by(rol='tecnico', activo=1).count(),
+            'recepcion': Usuario.query.filter_by(rol='recepcion', activo=1).count(),
             'proveedor': Usuario.query.filter_by(rol='proveedor', activo=1).count(),
             'cliente': Usuario.query.filter_by(rol='cliente', activo=1).count()
         }

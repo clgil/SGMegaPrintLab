@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Módulos del sistema{% endblock %}
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="page-title mb-1"><i class="bi bi-grid-1x2 me-2" aria-hidden="true"></i>Módulos del sistema</h1>
+            <p class="text-muted mb-0">Activa solo las funciones que el taller necesita. Desactivar un módulo no elimina sus datos ni su historial.</p>
+        </div>
+        <a href="{{ url_for('backup.configuracion') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Configuración</a>
+    </div>
+
+    <form method="post" action="{{ url_for('backup.modulos') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+            {% for clave, modulo in catalogo_modulos.items() %}
+            <div class="col-12 col-lg-6">
+                <article class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-start gap-3">
+                            <div class="rounded bg-light text-primary p-3"><i class="bi bi-{{ modulo.icono }} fs-4" aria-hidden="true"></i></div>
+                            <div class="flex-grow-1">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                    <h2 class="h5 mb-0">{{ modulo.nombre }}</h2>
+                                    {% if modulos[clave] %}<span class="badge bg-success">Activo</span>{% else %}<span class="badge bg-secondary">Desactivado</span>{% endif %}
+                                </div>
+                                <p class="text-muted mt-2 mb-3">{{ modulo.descripcion }}</p>
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="modulo-{{ clave }}" name="modulo_{{ clave }}" value="1" {% if modulos[clave] %}checked{% endif %}>
+                                    <label class="form-check-label fw-semibold" for="modulo-{{ clave }}">Módulo activado</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="card mt-4">
+            <div class="card-body">
+                <h2 class="h5">Funciones esenciales</h2>
+                <p class="text-muted">Estas áreas forman la base del sistema y permanecen disponibles para que el taller pueda seguir trabajando.</p>
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="badge bg-light text-dark border p-2"><i class="bi bi-clipboard-check me-1"></i>Órdenes de reparación</span>
+                    <span class="badge bg-light text-dark border p-2"><i class="bi bi-people me-1"></i>Clientes</span>
+                    <span class="badge bg-light text-dark border p-2"><i class="bi bi-box-seam me-1"></i>Inventario base</span>
+                    <span class="badge bg-light text-dark border p-2"><i class="bi bi-person-gear me-1"></i>Técnicos</span>
+                </div>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap justify-content-end gap-2 mt-3">
+            <a href="{{ url_for('backup.configuracion') }}" class="btn btn-outline-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check2-circle me-1"></i>Guardar módulos</button>
+        </div>
+    </form>
+    <div class="alert alert-info mt-4" role="note"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Al desactivar Presupuestos o Pagos, sus pantallas y operaciones quedan bloqueadas. Los registros anteriores se conservan. Para desactivar Reservas de piezas primero deben resolverse o liberarse todas las solicitudes pendientes.</div>
+</div>
+{% endblock %}

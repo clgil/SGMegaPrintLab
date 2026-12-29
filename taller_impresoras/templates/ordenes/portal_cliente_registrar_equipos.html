@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}Registrar equipos - Portal{% endblock %}
+{% block content %}
+<div class="container-fluid portal-equipment-batch">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <a href="{{ url_for('ordenes.mis_equipos') }}" class="btn btn-link px-0 mb-2"><i class="bi bi-arrow-left"></i> Volver a mis equipos</a>
+      <h1 class="page-title mb-1"><i class="bi bi-printer page-title-icon"></i> Registrar equipos</h1>
+      <p class="text-muted mb-0">Añade varias impresoras de tu empresa en un solo registro.</p>
+    </div>
+    <span class="badge bg-light text-dark border fs-6">Hasta {{ max_equipos }} por operación</span>
+  </div>
+
+  <div class="alert alert-info d-flex align-items-start gap-2" role="note">
+    <i class="bi bi-info-circle-fill mt-1"></i>
+    <div><strong>Importante:</strong> registrar un equipo lo añade al inventario de tu cuenta. No crea una orden ni significa que el taller ya lo haya recibido. Cuando entregues el equipo, recepción registrará su orden de servicio.</div>
+  </div>
+
+  <form method="POST" action="{{ url_for('ordenes.registrar_mis_equipos') }}" id="registroEquiposForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="card shadow-sm mb-3">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div><h5 class="mb-0">Equipos de tu empresa</h5><small class="text-muted">Completa una tarjeta por cada impresora.</small></div>
+        <span class="badge bg-primary" id="contadorEquipos" aria-live="polite">{{ filas|length }} / {{ max_equipos }}</span>
+      </div>
+      <div class="card-body">
+        <div id="listaEquipos" class="d-grid gap-3">
+          {% for fila in filas %}
+          <section class="border rounded-3 p-3 equipo-registro" data-equipo-row>
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+              <h6 class="mb-0"><span class="equipo-numero">{{ loop.index }}</span> Equipo</h6>
+              <button type="button" class="btn btn-outline-danger btn-sm" data-remove-row aria-label="Eliminar este equipo" {% if filas|length == 1 %}disabled{% endif %}><i class="bi bi-trash"></i> Quitar</button>
+            </div>
+            <div class="row g-3">
+              <div class="col-12 col-md-4">
+                <label class="form-label" for="tipo-{{ loop.index }}">Tipo *</label>
+                <select class="form-select" id="tipo-{{ loop.index }}" name="tipo[]" required>
+                  <option value="">Selecciona el tipo</option>
+                  {% for tipo in tipos %}<option value="{{ tipo }}" {% if fila.tipo == tipo %}selected{% endif %}>{{ tipo }}</option>{% endfor %}
+                </select>
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label" for="marca-{{ loop.index }}">Marca *</label>
+                <input class="form-control" id="marca-{{ loop.index }}" name="marca[]" value="{{ fila.marca or '' }}" maxlength="100" required placeholder="Ej. Epson">
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label" for="modelo-{{ loop.index }}">Modelo</label>
+                <input class="form-control" id="modelo-{{ loop.index }}" name="modelo[]" value="{{ fila.modelo or '' }}" maxlength="120" placeholder="Ej. EcoTank L3250">
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label" for="serie-{{ loop.index }}">Número de serie</label>
+                <input class="form-control" id="serie-{{ loop.index }}" name="numero_serie[]" value="{{ fila.numero_serie or '' }}" maxlength="120" placeholder="Si lo tienes disponible">
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label" for="problema-{{ loop.index }}">Problema habitual (opcional)</label>
+                <input class="form-control" id="problema-{{ loop.index }}" name="problema_frecuente[]" value="{{ fila.problema_frecuente or '' }}" maxlength="250" placeholder="Ej. Atasco de papel">
+              </div>
+              <div class="col-12">
+                <label class="form-label" for="observaciones-{{ loop.index }}">Observaciones</label>
+                <textarea class="form-control" id="observaciones-{{ loop.index }}" name="observaciones[]" rows="2" maxlength="1000" placeholder="Ubicación, departamento u otros datos útiles">{{ fila.observaciones or '' }}</textarea>
+              </div>
+            </div>
+          </section>
+          {% endfor %}
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+          <button type="button" class="btn btn-outline-primary" id="agregarEquipo" {% if filas|length >= max_equipos %}disabled{% endif %}><i class="bi bi-plus-circle me-1"></i> Añadir otro equipo</button>
+          <small class="text-muted">Puedes añadir hasta {{ max_equipos }} equipos por envío.</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flex flex-column flex-sm-row justify-content-between gap-2">
+      <a href="{{ url_for('ordenes.mis_equipos') }}" class="btn btn-outline-secondary py-2">Cancelar</a>
+      <button type="submit" class="btn btn-primary py-2 px-4" id="guardarEquipos"><i class="bi bi-floppy me-2"></i> Guardar equipos</button>
+    </div>
+  </form>
+</div>
+
+<template id="equipoFilaTemplate">
+  <section class="border rounded-3 p-3 equipo-registro" data-equipo-row>
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+      <h6 class="mb-0"><span class="equipo-numero"></span> Equipo</h6>
+      <button type="button" class="btn btn-outline-danger btn-sm" data-remove-row aria-label="Eliminar este equipo"><i class="bi bi-trash"></i> Quitar</button>
+    </div>
+    <div class="row g-3">
+      <div class="col-12 col-md-4"><label class="form-label">Tipo *</label><select class="form-select" name="tipo[]" required><option value="">Selecciona el tipo</option>{% for tipo in tipos %}<option value="{{ tipo }}">{{ tipo }}</option>{% endfor %}</select></div>
+      <div class="col-12 col-md-4"><label class="form-label">Marca *</label><input class="form-control" name="marca[]" maxlength="100" required placeholder="Ej. Epson"></div>
+      <div class="col-12 col-md-4"><label class="form-label">Modelo</label><input class="form-control" name="modelo[]" maxlength="120" placeholder="Ej. EcoTank L3250"></div>
+      <div class="col-12 col-md-6"><label class="form-label">Número de serie</label><input class="form-control" name="numero_serie[]" maxlength="120" placeholder="Si lo tienes disponible"></div>
+      <div class="col-12 col-md-6"><label class="form-label">Problema habitual (opcional)</label><input class="form-control" name="problema_frecuente[]" maxlength="250" placeholder="Ej. Atasco de papel"></div>
+      <div class="col-12"><label class="form-label">Observaciones</label><textarea class="form-control" name="observaciones[]" rows="2" maxlength="1000" placeholder="Ubicación, departamento u otros datos útiles"></textarea></div>
+    </div>
+  </section>
+</template>
+
+<script nonce="{{ csp_nonce }}">
+(() => {
+  const list = document.getElementById('listaEquipos');
+  const add = document.getElementById('agregarEquipo');
+  const counter = document.getElementById('contadorEquipos');
+  const form = document.getElementById('registroEquiposForm');
+  const max = {{ max_equipos }};
+  if (!list || !add || !counter || !form) return;
+
+  function refresh() {
+    const rows = [...list.querySelectorAll('[data-equipo-row]')];
+    rows.forEach((row, index) => {
+      row.querySelector('.equipo-numero').textContent = String(index + 1);
+      const remove = row.querySelector('[data-remove-row]');
+      remove.disabled = rows.length === 1;
+      row.querySelectorAll('input, select, textarea').forEach(field => {
+        const label = field.closest('.col-12, .col-md-4, .col-md-6')?.querySelector('label');
+        if (label) {
+          const base = label.textContent.replace(/^\d+\.\s*/, '').trim();
+          label.textContent = base;
+          const id = 'equipo-' + (index + 1) + '-' + field.name.replace(/[^a-z]/gi, '');
+          field.id = id;
+          label.htmlFor = id;
+        }
+      });
+    });
+    counter.textContent = rows.length + ' / ' + max;
+    add.disabled = rows.length >= max;
+  }
+
+  add.addEventListener('click', () => {
+    if (list.querySelectorAll('[data-equipo-row]').length >= max) return;
+    const fragment = document.getElementById('equipoFilaTemplate').content.cloneNode(true);
+    list.appendChild(fragment);
+    refresh();
+    const first = list.lastElementChild.querySelector('select');
+    first.focus();
+    list.lastElementChild.scrollIntoView({behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest'});
+  });
+
+  list.addEventListener('click', event => {
+    const button = event.target.closest('[data-remove-row]');
+    if (!button || list.querySelectorAll('[data-equipo-row]').length <= 1) return;
+    const row = button.closest('[data-equipo-row]');
+    const previous = row.previousElementSibling || row.nextElementSibling;
+    row.remove();
+    refresh();
+    previous?.querySelector('select')?.focus();
+  });
+
+  form.addEventListener('submit', event => {
+    const rows = [...list.querySelectorAll('[data-equipo-row]')];
+    if (!rows.length || !rows.some(row => row.querySelector('[name="marca[]"]').value.trim())) {
+      event.preventDefault();
+      rows[0]?.querySelector('[name="marca[]"]')?.focus();
+      return;
+    }
+    const submit = document.getElementById('guardarEquipos');
+    submit.disabled = true;
+    submit.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> Guardando…';
+  });
+
+  refresh();
+})();
+</script>
+{% endblock %}

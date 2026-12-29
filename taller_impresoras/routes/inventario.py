@@ -2,13 +2,86 @@
 Rutas de gestión de inventario para el Sistema de Gestión de Taller de Impresoras
 Adaptado a la realidad cubana - Junio 2026
 """
-from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify
-from models import db, Pieza, CategoriaPieza, MovimientoInventario
+from flask import Blueprint, render_template, redirect, url_for, flash, request, jsonify, abort
+from flask_login import current_user
+from sqlalchemy.orm import joinedload
+from models import db, Pieza, CategoriaPieza, MovimientoInventario, ReservaPieza, Orden
 from routes.decorators import rol_requerido
 from services.inventario_service import (ajustar_cantidad, registrar_entrada,
                                          StockInsuficiente)
 
 inventario_bp = Blueprint('inventario', __name__, template_folder='../templates')
+
+
+@inventario_bp.route('/solicitudes')
+@rol_requerido(['administrador'])
+def solicitudes():
+    """Panel central de solicitudes y reservas activas de piezas."""
+    from services.modulos_service import modulo_habilitado
+    if not modulo_habilitado('reservas_piezas'):
+        abort(404)
+
+    estado = request.args.get('estado', 'activas')
+    if estado not in ('activas', 'solicitada', 'reservada', 'todas'):
+        estado = 'activas'
+
+    query = ReservaPieza.query.join(Orden).join(Pieza).options(
+        joinedload(ReservaPieza.orden).joinedload(Orden.cliente),
+        joinedload(ReservaPieza.orden).joinedload(Orden.dispositivo),
+        joinedload(ReservaPieza.pieza),
+        joinedload(ReservaPieza.solicitante),
+    )
+    if estado == 'activas':
+        query = query.filter(ReservaPieza.estado.in_(('solicitada', 'reservada')))
+    elif estado != 'todas':
+        query = query.filter(ReservaPieza.estado == estado)
+
+    solicitudes_pendientes = ReservaPieza.query.filter_by(estado='solicitada').count()
+    reservas_activas = ReservaPieza.query.filter_by(estado='reservada').count()
+    registros = query.order_by(
+        ReservaPieza.solicitado_en.desc(), ReservaPieza.id.desc()
+    ).limit(300).all()
+
+    from services.reservas_service import disponibilidad_pieza
+    piezas_unicas = {reserva.pieza_id: reserva.pieza for reserva in registros}
+    stock_por_pieza = {
+        pieza_id: disponibilidad_pieza(pieza)
+        for pieza_id, pieza in piezas_unicas.items()
+    }
+    return render_template(
+        'inventario/solicitudes.html',
+        registros=registros,
+        stock_por_pieza=stock_por_pieza,
+        estado_seleccionado=estado,
+        solicitudes_pendientes=solicitudes_pendientes,
+        reservas_activas=reservas_activas,
+    )
+
+
+@inventario_bp.route('/solicitudes/<int:reserva_id>/reservar', methods=['POST'])
+@rol_requerido(['administrador'])
+def solicitud_reservar(reserva_id):
+    """Intenta convertir una solicitud pendiente en reserva, sin consumir stock."""
+    from services.modulos_service import modulo_habilitado
+    from services.reservas_service import reservar_solicitud
+    from services.inventario_service import StockInsuficiente
+    if not modulo_habilitado('reservas_piezas'):
+        abort(404)
+
+    reserva = ReservaPieza.query.get_or_404(reserva_id)
+    try:
+        reservar_solicitud(reserva, current_user.id)
+        db.session.commit()
+        flash(
+            f'Se reservó {reserva.cantidad:g} {reserva.pieza.unidad}(s) de '
+            f'{reserva.pieza.nombre} para la orden {reserva.orden.numero_orden}. '
+            'El stock físico no se ha descontado.',
+            'success',
+        )
+    except (ValueError, StockInsuficiente) as exc:
+        db.session.rollback()
+        flash(str(exc), 'warning')
+    return redirect(url_for('inventario.solicitudes', estado='solicitada'))
 
 
 def _numero_form(valor, defecto=0.0):
@@ -44,10 +117,13 @@ def index():
     piezas_pagina = query.order_by(Pieza.nombre).paginate(page=pagina, per_page=20, error_out=False)
     
     categorias = CategoriaPieza.query.order_by(CategoriaPieza.nombre).all()
+    from services.reservas_service import disponibilidad_pieza
+    stock_por_pieza = {pieza.id: disponibilidad_pieza(pieza) for pieza in piezas_pagina.items}
     
     return render_template('inventario/index.html', 
                          piezas=piezas_pagina, 
                          categorias=categorias,
+                         stock_por_pieza=stock_por_pieza,
                          categoria_seleccionada=categoria_id,
                          mostrar_stock_bajo=mostrar_stock_bajo,
                          busqueda_nombre=busqueda_nombre,
@@ -140,6 +216,12 @@ def editar(id):
             flash('Cantidades y precios no pueden ser negativos', 'warning')
             return redirect(url_for('inventario.editar', id=id))
 
+        from services.reservas_service import cantidad_reservada
+        reservado = cantidad_reservada(pieza.id)
+        if cantidad < reservado:
+            flash(f'No puedes fijar el stock físico en {cantidad:g}: hay {reservado:g} unidades reservadas para órdenes.', 'warning')
+            return redirect(url_for('inventario.editar', id=id))
+
         pieza.nombre = nombre
         pieza.categoria_id = request.form.get('categoria_id') if request.form.get('categoria_id') else None
         pieza.codigo_interno = request.form.get('codigo_interno')
@@ -183,8 +265,8 @@ def eliminar(id):
     """Eliminar pieza (solo si no tiene movimientos)"""
     pieza = Pieza.query.get_or_404(id)
     
-    if pieza.movimientos:
-        flash('No se puede eliminar: la pieza tiene movimientos registrados', 'danger')
+    if pieza.movimientos or pieza.reservas:
+        flash('No se puede eliminar: la pieza tiene movimientos o solicitudes/reservas vinculadas.', 'danger')
         return redirect(url_for('inventario.index'))
     
     db.session.delete(pieza)
@@ -246,7 +328,9 @@ def ver(id):
     pieza = Pieza.query.get_or_404(id)
     movimientos = MovimientoInventario.query.filter_by(pieza_id=id).order_by(MovimientoInventario.fecha.desc()).all()
     
-    return render_template('inventario/detalle.html', pieza=pieza, movimientos=movimientos)
+    from services.reservas_service import disponibilidad_pieza
+    return render_template('inventario/detalle.html', pieza=pieza, movimientos=movimientos,
+                           stock=disponibilidad_pieza(pieza))
 
 
 @inventario_bp.route('/api/lista')
@@ -261,14 +345,17 @@ def api_lista():
     
     piezas = query.limit(50).all()
     
-    resultado = [{
-        'id': p.id, 
-        'nombre': p.nombre,
-        'cantidad': p.cantidad,
-        'precio_venta': p.precio_venta,
-        'unidad': p.unidad,
-        'texto': f"{p.nombre} ({p.unidad}) - ${p.precio_venta:.2f}"
-    } for p in piezas]
+    from services.reservas_service import disponibilidad_pieza
+    resultado = []
+    for pieza in piezas:
+        stock = disponibilidad_pieza(pieza)
+        resultado.append({
+            'id': pieza.id, 'nombre': pieza.nombre,
+            'cantidad': stock['fisico'], 'reservado': stock['reservado'],
+            'disponible': stock['disponible'], 'precio_venta': pieza.precio_venta,
+            'unidad': pieza.unidad,
+            'texto': f"{pieza.nombre} ({pieza.unidad}) - Disponible: {stock['disponible']:g}",
+        })
     return jsonify(resultado)
 
 
@@ -284,14 +371,20 @@ def api_piezas():
     
     piezas = query.limit(50).all()
     
-    resultado = [{
-        'id': p.id, 
-        'texto': f"{p.nombre} ({p.unidad}) - Stock: {p.cantidad}",
-        'precio': p.precio_venta,
-        'unidad': p.unidad,
-        'stock': p.cantidad,
-        'stock_bajo': p.stock_bajo
-    } for p in piezas]
+    from services.reservas_service import disponibilidad_pieza
+    resultado = []
+    for pieza in piezas:
+        stock = disponibilidad_pieza(pieza)
+        resultado.append({
+            'id': pieza.id,
+            'texto': f"{pieza.nombre} ({pieza.unidad}) - Disponible: {stock['disponible']:g}",
+            'precio': pieza.precio_venta,
+            'unidad': pieza.unidad,
+            'stock': stock['fisico'],
+            'reservado': stock['reservado'],
+            'disponible': stock['disponible'],
+            'stock_bajo': stock['disponible'] <= float(pieza.cantidad_minima or 0),
+        })
     return jsonify(resultado)
 
 
