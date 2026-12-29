@@ -24,7 +24,7 @@
          El SW sirve /static/ con CACHE-FIRST: si cambia custom.css, sube
          el valor de ?v= (y la VERSION de static/sw.js) o los navegadores
          seguirán mostrando el CSS viejo. -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css', v='20261229-12') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css', v='20261229-13') }}">
     
     {% block extra_css %}{% endblock %}
 </head>
@@ -165,6 +165,14 @@
                 </a>
                 {% endif %}
                 <div class="mobile-more-divider"></div>
+                <div class="mobile-theme-control">
+                    <i class="bi bi-circle-half" aria-hidden="true"></i>
+                    <label for="themeSelectorMobile">Apariencia</label>
+                    <select class="theme-selector" id="themeSelectorMobile" aria-label="Seleccionar tema visual">
+                        <option value="light">Tema claro</option>
+                        <option value="dark">Tema oscuro</option>
+                    </select>
+                </div>
                 <a href="{{ url_for('auth.cambiar_password') }}" class="mobile-more-item {% if 'cambiar_password' in (request.endpoint or '') %}active{% endif %}">
                     <i class="bi bi-key"></i>
                     <span>Cambiar Clave</span>
@@ -410,11 +418,14 @@
             </div>
         </div>
         <div class="navbar-right">
-            <button class="btn-icon" type="button" aria-label="Activar tema oscuro"
-                    aria-pressed="false" title="Cambiar tema" id="themeToggle">
-                <i class="bi bi-moon-stars"></i>
-                <span class="notification-badge hidden" id="notificationBadge"></span>
-            </button>
+            <label class="theme-control" for="themeSelector">
+                <i class="bi bi-circle-half" aria-hidden="true"></i>
+                <span class="visually-hidden">Tema visual</span>
+                <select class="theme-selector" id="themeSelector" aria-label="Seleccionar tema visual">
+                    <option value="light">Claro</option>
+                    <option value="dark">Oscuro</option>
+                </select>
+            </label>
             <div class="user-menu">
                 <div class="user-avatar">{{ current_user.nombre[0].upper() }}</div>
                 <span class="user-name">{{ current_user.nombre }}</span>
@@ -472,11 +483,14 @@
     </main>
     {% else %}
     <!-- Sin autenticación -->
-    <button class="btn-icon auth-theme-toggle" type="button"
-            aria-label="Activar tema oscuro" aria-pressed="false"
-            title="Cambiar tema" id="themeToggle">
-        <i class="bi bi-moon-stars"></i>
-    </button>
+    <label class="theme-control auth-theme-toggle" for="themeSelectorAuth">
+        <i class="bi bi-circle-half" aria-hidden="true"></i>
+        <span class="visually-hidden">Tema visual</span>
+        <select class="theme-selector" id="themeSelectorAuth" aria-label="Seleccionar tema visual">
+            <option value="light">Claro</option>
+            <option value="dark">Oscuro</option>
+        </select>
+    </label>
     <div class="container mt-5" id="contenido-principal" tabindex="-1">
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
@@ -500,9 +514,9 @@
     <!-- Bootstrap JS local -->
     <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
     <!-- Utilidades de UX (?v=: ver la nota sobre caché en el <link> de CSS) -->
-    <script src="{{ url_for('static', filename='js/utils.js', v='20261229-2') }}"></script>
+    <script src="{{ url_for('static', filename='js/utils.js', v='20261229-3') }}"></script>
     <!-- Script personalizado MegaPrint Lab v2.0 -->
-    <script src="{{ url_for('static', filename='js/app.js', v='20261229-2') }}"></script>
+    <script src="{{ url_for('static', filename='js/app.js', v='20261229-3') }}"></script>
     <!-- PWA: registro del Service Worker + botón "Instalar Aplicación" -->
     <script src="{{ url_for('static', filename='js/pwa-install.js', v='20261214-2') }}"></script>
     

@@ -14,53 +14,45 @@ document.addEventListener('DOMContentLoaded', function() {
     // en escritorio ni estado persistido en localStorage.
     
     // ========================================
-    // MODO OSCURO
+    // TEMA VISUAL — preferencia explícita claro/oscuro
     // ========================================
-    const themeToggle = document.getElementById('themeToggle');
-    
-    // Cargar tema: preferencia guardada o la del sistema operativo.
-    const prefiereOscuro = window.matchMedia &&
+    const themeSelectors = document.querySelectorAll('.theme-selector');
+    const prefersDark = window.matchMedia &&
         window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const savedTheme = localStorage.getItem('theme') ||
-        (prefiereOscuro ? 'dark' : 'light');
-    applyTheme(savedTheme, false);
+    let savedTheme = 'light';
+    try {
+        savedTheme = localStorage.getItem('theme') || (prefersDark ? 'dark' : 'light');
+    } catch (e) { /* almacenamiento no disponible: usar preferencia del sistema */ }
 
-    function applyTheme(theme, persistir) {
-        const oscuro = theme === 'dark';
-        document.body.classList.toggle('dark-mode', oscuro);
+    function applyTheme(theme, persist) {
+        const selected = theme === 'dark' ? 'dark' : 'light';
+        const dark = selected === 'dark';
+        document.body.classList.toggle('dark-mode', dark);
+        document.documentElement.style.colorScheme = selected;
 
-        if (themeToggle) {
-            // Cambiar solo el icono: no borrar el badge de notificaciones.
-            const icono = themeToggle.querySelector('i');
-            if (icono) icono.className = oscuro ? 'bi bi-sun' : 'bi bi-moon-stars';
-            themeToggle.setAttribute('aria-pressed', oscuro ? 'true' : 'false');
-            themeToggle.setAttribute(
-                'aria-label',
-                oscuro ? 'Activar tema claro' : 'Activar tema oscuro');
-            themeToggle.setAttribute(
-                'title', oscuro ? 'Activar tema claro' : 'Activar tema oscuro');
-        }
+        themeSelectors.forEach(function(selector) {
+            selector.value = selected;
+        });
 
-        // Mantener el color de la barra del navegador/PWA y el esquema nativo
-        // (controles de formulario, barras de desplazamiento) en sintonía.
-        const metaTema = document.querySelector('meta[name="theme-color"]');
-        if (metaTema) metaTema.setAttribute('content', oscuro ? '#0f172a' : '#2563eb');
-        document.documentElement.style.colorScheme = oscuro ? 'dark' : 'light';
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', dark ? '#0f172a' : '#2563eb');
 
-        // Permite que gráficos y otros componentes se re-rendericen al cambiar.
         document.dispatchEvent(new CustomEvent('themechange', {
-            detail: { theme: oscuro ? 'dark' : 'light' }
+            detail: { theme: selected }
         }));
 
-        if (persistir !== false) localStorage.setItem('theme', theme);
+        if (persist !== false) {
+            try { localStorage.setItem('theme', selected); }
+            catch (e) { /* el tema sigue activo durante esta sesión */ }
+        }
     }
 
-    if (themeToggle) {
-        themeToggle.addEventListener('click', function() {
-            const newTheme = document.body.classList.contains('dark-mode') ? 'light' : 'dark';
-            applyTheme(newTheme, true);
+    applyTheme(savedTheme, false);
+    themeSelectors.forEach(function(selector) {
+        selector.addEventListener('change', function() {
+            applyTheme(selector.value, true);
         });
-    }
+    });
 
     // ========================================
     // ACCESIBILIDAD DE NAVEGACIÓN

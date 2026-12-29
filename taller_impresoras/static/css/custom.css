@@ -4073,3 +4073,138 @@ body.dark-mode .portal-equipment-batch .equipo-numero {
         transition-duration: .01ms !important;
     }
 }
+
+/* ============================================================
+   PROFESSIONAL SAAS — capa visual de renovación 2026
+   Tokens semánticos y controles de tema. Se añade como capa
+   incremental para no invalidar los componentes heredados.
+   ============================================================ */
+:root {
+    --surface-page: #f5f7fb;
+    --surface-card: #ffffff;
+    --surface-subtle: #f8fafc;
+    --text-heading: #172033;
+    --text-body: #344054;
+    --border-subtle: #e4e9f1;
+    --accent-soft: #eaf1ff;
+    --radius-card: 14px;
+    --radius-control: 10px;
+    --shadow-card: 0 1px 3px rgba(16, 24, 40, .045), 0 8px 24px rgba(16, 24, 40, .035);
+    --shadow-float: 0 12px 32px rgba(16, 24, 40, .12);
+}
+body {
+    background: var(--surface-page);
+    color: var(--text-body);
+    -webkit-font-smoothing: antialiased;
+}
+body:not(.dark-mode) {
+    --bg-body: var(--surface-page);
+    --bg-card: var(--surface-card);
+    --text-primary: var(--text-heading);
+    --text-secondary: #475467;
+    --border-color: var(--border-subtle);
+}
+body.dark-mode {
+    --surface-page: #0b1220;
+    --surface-card: #111c2e;
+    --surface-subtle: #172338;
+    --text-heading: #edf2fa;
+    --text-body: #d4deeb;
+    --border-subtle: #26364d;
+    --accent-soft: #1c3154;
+    --bg-body: var(--surface-page);
+    --bg-card: var(--surface-card);
+    --bg-input: #172338;
+    --text-primary: var(--text-heading);
+    --text-secondary: #bdc9d8;
+    --border-color: var(--border-subtle);
+}
+.card {
+    border-radius: var(--radius-card);
+    border-color: var(--border-subtle);
+    box-shadow: var(--shadow-card);
+}
+.card-header {
+    border-bottom-color: var(--border-subtle);
+}
+.btn, .form-control, .form-select {
+    border-radius: var(--radius-control);
+}
+.form-control, .form-select {
+    min-height: 42px;
+}
+.btn {
+    font-weight: 600;
+}
+.page-title {
+    color: var(--text-heading);
+    font-weight: 700;
+    letter-spacing: -.025em;
+}
+.theme-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 4px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--bg-card);
+    color: var(--text-secondary);
+}
+.theme-control > i { font-size: 1rem; }
+.theme-selector {
+    max-width: 112px;
+    min-height: 30px;
+    padding: 3px 26px 3px 7px;
+    border: 0;
+    outline-offset: 3px;
+    background-color: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: .875rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.theme-selector:focus-visible {
+    outline: 2px solid var(--primary);
+    border-radius: 5px;
+}
+.theme-selector option {
+    background: var(--bg-card);
+    color: var(--text-primary);
+}
+.mobile-theme-control {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    color: var(--text-secondary);
+    border-top: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
+}
+.mobile-theme-control label { margin: 0; font-size: .9rem; }
+.mobile-theme-control .theme-selector {
+    margin-left: auto;
+    min-height: 38px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 4px 28px 4px 9px;
+}
+.auth-theme-toggle {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 1100;
+}
+@media (max-width: 767.98px) {
+    .auth-theme-toggle { top: 12px; right: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+    }
+}
