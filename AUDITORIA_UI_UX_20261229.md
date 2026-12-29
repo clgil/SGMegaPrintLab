@@ -106,3 +106,19 @@ Implementar primero el sistema de tokens y el selector explícito de tema; despu
 - `git diff --check` — correcto.
 - Flask test client: `GET /login` respondió HTTP 200 y confirmó la presencia de los controles de tema para páginas sin autenticación.
 - La inspección visual interactiva en navegador queda pendiente; la validación anterior no equivale a una prueba visual real.
+
+## 4. Segunda entrega aplicada — estructura global
+
+- Refinamiento del contenedor principal, barra superior y navegación lateral con espaciados y alturas coherentes.
+- Ajuste de la distribución responsive: en tablet (768–1024 px) el sidebar compacto reserva 72 px también en el contenido; en escritorio (desde 1025 px) se conserva el ancho completo de 280 px.
+- Mejora de navegación lateral: enlaces con altura mínima uniforme, scrollbar estable y estado activo sin desplazamiento lateral.
+- Ajuste del contenedor central para limitar el ancho excesivo en monitores grandes.
+- Ajuste de la barra inferior móvil para respetar el área segura de dispositivos con indicador inferior.
+- Versionado de CSS y caché PWA actualizado.
+
+### Validación de la segunda entrega
+- Suite completa: `./venv/bin/python -m pytest -q --disable-warnings` — completada con código de salida 0 (100%).
+- `node --check` para JS y Service Worker — correcto.
+- `git diff --check` — correcto.
+- No se han alterado rutas, permisos, formularios ni lógica de negocio.
+- La verificación visual con navegador sigue pendiente; los ajustes responsive se validaron mediante inspección del CSS y la suite automatizada, no mediante captura visual.

@@ -2562,21 +2562,20 @@ body.dark-mode .mobile-fab-item:hover {
 
 /* Ajustar elementos en desktop: ocultar FAB, mantener navbar superior */
 @media (min-width: 768px) {
-    .mobile-fab-container {
-        display: none !important;
-    }
-    
-    /* Mostrar sidebar fijo en desktop */
-    .sidebar.d-none {
-        display: flex !important;
-    }
-    
-    /* Ajustar contenido principal para la navbar superior y sidebar */
+    .mobile-fab-container { display: none !important; }
+    .sidebar.d-none { display: flex !important; }
     .main-content {
-        margin-left: var(--sidebar-width-expanded) !important;
-        margin-top: 64px !important; /* Altura de navbar-top (64px) */
+        margin-top: 64px !important;
         padding: var(--space-5);
     }
+}
+
+/* En tablet el sidebar es compacto; el contenido reserva los mismos 72px. */
+@media (min-width: 768px) and (max-width: 1024px) {
+    .main-content { margin-left: var(--sidebar-width-collapsed) !important; }
+}
+@media (min-width: 1025px) {
+    .main-content { margin-left: var(--sidebar-width-expanded) !important; }
 }
 
 
@@ -4207,4 +4206,26 @@ body.dark-mode {
         animation-duration: .01ms !important;
         animation-iteration-count: 1 !important;
     }
+}
+
+
+/* ============================================================
+   APP SHELL — refinamiento global Professional SaaS
+   ============================================================ */
+@media (min-width: 1025px) {
+    .sidebar { padding: 22px 18px; }
+    .sidebar-header { padding-bottom: 22px; margin-bottom: 18px; }
+    .navbar-top { padding-inline: 28px; }
+}
+.sidebar { scrollbar-gutter: stable; }
+.sidebar .nav-link { min-height: 44px; }
+.sidebar .nav-link.active { transform: none; }
+.navbar-top { backdrop-filter: saturate(150%) blur(14px); }
+.theme-control { flex-shrink: 0; }
+.main-content { min-width: 0; }
+.main-content > .container-fluid { max-width: 1800px; margin-inline: auto; padding-inline: 0; }
+@media (max-width: 767.98px) {
+    .main-content { padding-top: 18px; padding-left: 16px; padding-right: 16px; }
+    .mobile-bottom-nav { height: calc(60px + env(safe-area-inset-bottom)); }
+    .mobile-bottom-nav-container { min-height: 60px; }
 }

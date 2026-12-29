@@ -12,7 +12,7 @@
  * el SW viejo se limpia solo en el evento "activate".
  * ============================================================ */
 
-const VERSION = 'sgmegaprintlab-v1.2.11';
+const VERSION = 'sgmegaprintlab-v1.2.12';
 
 const STATIC_CACHE  = `${VERSION}-static`;   // CSS, JS, imágenes, fuentes
 const DYNAMIC_CACHE = `${VERSION}-dynamic`;  // respuestas HTML (NetworkFirst)
