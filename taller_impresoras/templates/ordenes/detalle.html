@@ -121,6 +121,36 @@
         </div>
     </div>
 
+    {% if orden.estado not in ('Entregado', 'Cancelado') %}
+    <section class="card mb-3 order-detail-section technician-worklog-card" id="registro-tecnico" aria-labelledby="technician-worklog-title">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <p class="small text-uppercase text-muted fw-semibold mb-1">Bitácora de intervención</p>
+                <h5 class="mb-0" id="technician-worklog-title"><i class="bi bi-journal-medical me-2" aria-hidden="true"></i>Registrar diagnóstico y trabajo</h5>
+            </div>
+            <span class="badge rounded-pill text-bg-light">No cambia el estado ni descuenta piezas</span>
+        </div>
+        <div class="card-body">
+            <form method="post" action="{{ url_for('ordenes.registrar_intervencion_tecnica', id=orden.id) }}" class="technician-worklog-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="mb-3">
+                    <label class="form-label" for="technician-diagnosis">Diagnóstico técnico</label>
+                    <textarea class="form-control" id="technician-diagnosis" name="diagnostico" rows="3" maxlength="4000" placeholder="Causa detectada, mediciones, pruebas y conclusión...">{{ orden.diagnostico or '' }}</textarea>
+                    <div class="form-text">Al guardar, este texto sustituye el diagnóstico actual. Déjalo vacío si no deseas modificarlo.</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="technician-work-done">Trabajo realizado / pruebas</label>
+                    <textarea class="form-control" id="technician-work-done" name="trabajo_realizado" rows="4" maxlength="4000" placeholder="Describe las tareas realizadas, piezas comprobadas, mediciones, resultados y lo que queda pendiente..."></textarea>
+                </div>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <p class="small text-muted mb-0">El registro quedará asociado a tu usuario y fecha, en las notas de seguimiento.</p>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-journal-check me-1" aria-hidden="true"></i>Guardar registro técnico</button>
+                </div>
+            </form>
+        </div>
+    </section>
+    {% endif %}
+
     {% if acciones_rapidas %}
     <section class="card mb-3 order-quick-actions" id="acciones-rapidas" aria-labelledby="quick-actions-title">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -129,17 +159,13 @@
         </div>
         <div class="card-body">
             {% if not (orden.diagnostico or '').strip() %}
-            <div class="alert alert-warning py-2" role="status"><i class="bi bi-clipboard2-pulse me-1" aria-hidden="true"></i>El diagnóstico está pendiente. Puedes escribirlo aquí mismo; será necesario antes de iniciar la reparación.</div>
+            <div class="alert alert-warning py-2" role="status"><i class="bi bi-clipboard2-pulse me-1" aria-hidden="true"></i>El diagnóstico está pendiente. Regístralo en la bitácora técnica antes de iniciar la reparación.</div>
             {% endif %}
             {% if presupuesto_actual and presupuesto_actual.estado != 'aprobado' %}
             <div class="alert alert-warning py-2" role="status"><i class="bi bi-receipt me-1" aria-hidden="true"></i>El presupuesto más reciente aún no está aprobado. La reparación y la entrega están bloqueadas hasta obtener la aprobación.</div>
             {% endif %}
             <form method="post" action="{{ url_for('ordenes.accion_rapida', id=orden.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                {% if not (orden.diagnostico or '').strip() %}
-                <label for="quick-action-diagnosis" class="form-label">Diagnóstico técnico</label>
-                <textarea class="form-control mb-3" id="quick-action-diagnosis" name="diagnostico" rows="3" maxlength="4000" placeholder="Describe la causa detectada, las pruebas realizadas y la solución recomendada."></textarea>
-                {% endif %}
                 <label for="quick-action-note" class="form-label">Observación de esta etapa (opcional)</label>
                 <textarea class="form-control mb-3" id="quick-action-note" name="observacion" rows="2" maxlength="1000" placeholder="Ej.: Se solicita el cabezal de reemplazo; pendiente de disponibilidad."></textarea>
                 <div class="d-flex flex-wrap gap-2">

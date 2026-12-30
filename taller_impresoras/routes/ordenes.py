@@ -343,6 +343,43 @@ def accion_rapida(id):
     return redirect(url_for('ordenes.ver', id=orden.id) + '#acciones-rapidas')
 
 
+@ordenes_bp.route('/<int:id>/registro-tecnico', methods=['POST'])
+@rol_requerido(['administrador', 'tecnico'])
+def registrar_intervencion_tecnica(id):
+    """Guarda diagnóstico y bitácora de trabajo sin alterar el estado ni el inventario."""
+    orden = _obtener_orden_accesible(id)
+    if orden.estado in ('Entregado', 'Cancelado'):
+        flash('No se pueden añadir intervenciones a una orden cerrada.', 'warning')
+        return redirect(url_for('ordenes.ver', id=orden.id) + '#registro-tecnico')
+
+    diagnostico = (request.form.get('diagnostico') or '').strip()
+    trabajo = (request.form.get('trabajo_realizado') or '').strip()
+    if len(diagnostico) > 4000 or len(trabajo) > 4000:
+        flash('El diagnóstico y el registro de trabajo admiten hasta 4000 caracteres cada uno.', 'danger')
+        return redirect(url_for('ordenes.ver', id=orden.id) + '#registro-tecnico')
+    if not diagnostico and not trabajo:
+        flash('Escribe el diagnóstico o describe el trabajo realizado antes de guardar.', 'warning')
+        return redirect(url_for('ordenes.ver', id=orden.id) + '#registro-tecnico')
+
+    if diagnostico:
+        orden.diagnostico = diagnostico
+    partes = ['[Registro técnico]']
+    if trabajo:
+        partes.append('Trabajo realizado / pruebas:\n' + trabajo)
+    if diagnostico:
+        partes.append('Diagnóstico actualizado:\n' + diagnostico)
+    db.session.add(OrdenNota(orden_id=orden.id, texto='\n\n'.join(partes), usuario_id=current_user.id))
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        flash('No se pudo guardar el registro técnico. Inténtalo nuevamente.', 'danger')
+        return redirect(url_for('ordenes.ver', id=orden.id) + '#registro-tecnico')
+
+    flash('Registro técnico guardado. El estado y el inventario no fueron modificados.', 'success')
+    return redirect(url_for('ordenes.ver', id=orden.id) + '#notas-seguimiento')
+
+
 @ordenes_bp.route('/ver/<int:id>')
 @rol_requerido(['administrador', 'tecnico'])
 def ver(id):

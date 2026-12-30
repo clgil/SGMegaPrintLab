@@ -4423,6 +4423,11 @@ body.dark-mode .orders-page .order-mobile-card { background: var(--bg-card, #202
 .order-detail-page > section.card > .card-header { padding: .95rem 1.15rem; }
 .order-detail-page .order-detail-info-card .card-body p:last-child { margin-bottom: 0; }
 .order-detail-page .order-detail-main-card .card-body { line-height: 1.65; }
+.order-detail-page .technician-worklog-card { border: 1px solid rgba(25,135,84,.22); box-shadow: 0 8px 22px rgba(25,135,84,.045); }
+.order-detail-page .technician-worklog-card > .card-header { background: rgba(25,135,84,.045); }
+.order-detail-page .technician-worklog-form textarea { min-height: 88px; resize: vertical; }
+.order-detail-page .technician-worklog-form .btn { min-height: 42px; }
+body.dark-mode .order-detail-page .technician-worklog-card > .card-header { background: rgba(75,190,130,.08); }
 .order-detail-page .order-quick-actions { border: 1px solid rgba(13,110,253,.2); box-shadow: 0 8px 22px rgba(13,110,253,.06); }
 .order-detail-page .order-quick-actions .card-header { background: rgba(13,110,253,.045); }
 .order-detail-page .order-quick-actions textarea { min-height: 76px; }
