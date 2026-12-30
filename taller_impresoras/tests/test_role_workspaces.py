@@ -71,6 +71,9 @@ def test_recepcion_tiene_panel_simplificado_y_sin_datos_tecnicos(app, client, ba
     html = panel.get_data(as_text=True)
     assert 'Equipos del taller' in html
     assert 'Cliente Uno' in html
+    assert 'reception-filter-panel' in html
+    assert 'Aplicar' in html
+    assert 'Limpiar filtros' not in html
     assert 'DIAGNOSTICO PRIVADO DEL TECNICO' not in html
     assert 'NOTA INTERNA PRIVADA' not in html
     assert '987654' not in html

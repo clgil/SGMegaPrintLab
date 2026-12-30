@@ -4270,3 +4270,27 @@ body.dark-mode .technician-order-icon { background: rgba(110, 168, 254, .14); }
 @media (prefers-reduced-motion: reduce) {
   .technician-work-item { transition: none; }
 }
+
+/* PROFESSIONAL SAAS — filtros y cola de recepción */
+.reception-filter-panel {
+  padding: 1.1rem 1.2rem;
+  border-bottom: 1px solid var(--border-color, #e4e9f0);
+  background: var(--bs-tertiary-bg, #f8fafc);
+}
+.reception-filter-panel .input-group-text {
+  color: var(--text-muted, #667085);
+  background: var(--bg-card, #fff);
+  border-color: var(--border-color, #dfe5ec);
+}
+.reception-filter-panel .form-control,
+.reception-filter-panel .form-select { min-height: 44px; }
+.reception-filter-summary { min-height: 28px; }
+.reception-order-card .badge { font-weight: 600; letter-spacing: .01em; }
+.reception-order-card .fw-semibold { color: var(--text-primary, inherit); }
+body.dark-mode .reception-filter-panel { background: rgba(255,255,255,.025); }
+body.dark-mode .reception-filter-panel .input-group-text { color: var(--text-muted, #aab4c0); }
+@media (max-width: 575.98px) {
+  .reception-filter-panel { padding: .9rem; }
+  .reception-filter-summary { align-items: flex-start !important; }
+  .reception-filter-summary > div { line-height: 1.8; }
+}
