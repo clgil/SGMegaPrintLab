@@ -111,7 +111,8 @@ def test_recepcion_solo_puede_registrar_entrega_de_orden_lista(app, client, base
     _crear_usuario(app, nombre='Recepción', usuario='recepcion', rol='recepcion')
     client.post('/login', data={'usuario': 'recepcion', 'password': 'ClaveSegura123!'})
     respuesta = client.post(f"/ordenes/{base_data['orden_id']}/accion",
-                            data={'estado': 'Entregado'}, follow_redirects=True)
+                            data={'estado': 'Entregado', 'confirmacion_entrega': 'on',
+                                  'accesorios_devueltos': 'on'}, follow_redirects=True)
     assert respuesta.status_code == 200
     with app.app_context():
         orden = db.session.get(Orden, base_data['orden_id'])

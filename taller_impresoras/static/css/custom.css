@@ -4945,3 +4945,18 @@ body.dark-mode .order-edit-page #edit-parts .row.mt-2 { background:rgba(255,255,
 body.dark-mode .final-inspection-checklist { background: rgba(148, 163, 184, .07); border-color: var(--border-color, #334155); }
 body.dark-mode .final-check-item { background: var(--bg-card, #1e293b); border-color: var(--border-color, #334155); color: var(--text-primary, #e2e8f0); }
 body.dark-mode .final-check-item:has(input:checked) { background: rgba(25, 135, 84, .16); border-color: #198754; }
+
+
+/* Recepción — ficha de entrada y preparación de entrega */
+.reception-intake-summary { padding:.65rem .75rem; border:1px solid var(--border-color); border-radius:.65rem; background:var(--bg-subtle); }
+.reception-handoff-page { max-width:1440px; margin-inline:auto; }
+.reception-handoff-page .handoff-card { border:1px solid var(--border-color); border-radius:var(--radius-lg,.9rem); background:var(--bg-card); color:var(--text-primary); box-shadow:var(--shadow-sm,0 2px 8px rgba(15,23,42,.04)); overflow:hidden; }
+.reception-handoff-page .handoff-card .card-header { padding:1rem 1.2rem; border-bottom:1px solid var(--border-color); background:var(--bg-subtle); color:var(--text-primary); }
+.reception-handoff-page .handoff-card .card-body { padding:clamp(1rem,2.5vw,1.5rem); }
+.reception-handoff-page .handoff-receipt-note { white-space:pre-wrap; overflow-wrap:anywhere; color:var(--text-primary); font:inherit; margin:0; }
+.reception-handoff-page .handoff-photo { width:100%; aspect-ratio:4/3; object-fit:cover; border:1px solid var(--border-color); }
+.reception-handoff-page .handoff-confirm-card { position:sticky; top:1rem; }
+.reception-handoff-page .handoff-confirm-item { display:flex; gap:.75rem; align-items:flex-start; padding:.9rem; margin-top:.75rem; border:1px solid var(--border-color); border-radius:.7rem; background:var(--bg-subtle); color:var(--text-primary); font-weight:600; }
+.reception-handoff-page .handoff-confirm-item input { width:1.2rem; height:1.2rem; flex:0 0 auto; margin-top:.12rem; accent-color:var(--primary); }
+body.dark-mode .reception-handoff-page .handoff-card { background:var(--bg-card); border-color:var(--border-color); color:var(--text-primary); }
+@media(max-width:767.98px) { .reception-handoff-page .handoff-confirm-card { position:static; } .reception-handoff-page .handoff-card .card-body { padding:1rem; } }

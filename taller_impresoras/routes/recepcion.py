@@ -1,5 +1,5 @@
 """Panel operativo de recepción: entradas, seguimiento y entregas."""
-from flask import Blueprint, render_template, request
+from flask import Blueprint, render_template, request, abort
 from models import Orden, Cliente, Dispositivo
 from routes.decorators import rol_requerido
 
@@ -32,3 +32,13 @@ def index():
         total_entregadas=Orden.query.filter_by(estado='Entregado').count(),
         total_recibidas=Orden.query.filter_by(estado='Recibido').count(),
     )
+
+
+@recepcion_bp.route('/entrega/<int:id>')
+@rol_requerido(['recepcion'])
+def preparar_entrega(id):
+    """Pantalla de comprobación para la entrega física al cliente."""
+    orden = Orden.query.filter_by(id=id).first_or_404()
+    if orden.estado != 'Listo para entregar':
+        abort(404)
+    return render_template('recepcion/entrega.html', orden=orden)

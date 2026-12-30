@@ -90,9 +90,22 @@
             </div>
         </div>
 
+        {% if current_user.rol == 'recepcion' %}
         <div class="card mb-4 order-form-section intake-section">
             <div class="card-header order-form-section__header intake-section__header">
-                <h5 class="mb-0"><span class="intake-section__number">03</span><i class="bi bi-camera"></i> Fotos de recepción · evidencia de entrada</h5>
+                <h5 class="mb-0"><span class="intake-section__number">03</span><i class="bi bi-clipboard-check"></i> Estado físico y accesorios recibidos</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3"><label class="form-label" for="estado_fisico">Estado del equipo al recibirlo</label><textarea class="form-control" id="estado_fisico" name="estado_fisico" rows="3" maxlength="2000" placeholder="Ej.: carcasa con rayones en esquina derecha, bandeja intacta, pantalla sin daños visibles..."></textarea><div class="form-text">Describe golpes, rayones, piezas faltantes, suciedad o cualquier detalle visible.</div></div>
+                <div><label class="form-label" for="accesorios_recibidos">Accesorios que deja el cliente</label><textarea class="form-control" id="accesorios_recibidos" name="accesorios_recibidos" rows="2" maxlength="1000" placeholder="Ej.: cable de alimentación, bandeja, cargador, USB... Si no deja ninguno, indícalo."></textarea></div>
+                <p class="small text-muted mt-3 mb-0">Esta ficha queda en el historial interno de la orden junto con el usuario y la fecha de recepción.</p>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="card mb-4 order-form-section intake-section">
+            <div class="card-header order-form-section__header intake-section__header">
+                <h5 class="mb-0"><span class="intake-section__number">04</span><i class="bi bi-camera"></i> Fotos de recepción · evidencia de entrada</h5>
             </div>
             <div class="card-body">
                 <p class="text-muted small mb-3">

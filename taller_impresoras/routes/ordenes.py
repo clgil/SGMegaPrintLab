@@ -170,6 +170,11 @@ def nuevo():
         elif current_user.rol == 'recepcion':
             tecnico_id = None
         notas_cliente = request.form.get('notas_cliente')
+        estado_fisico = (request.form.get('estado_fisico') or '').strip()
+        accesorios_recibidos = (request.form.get('accesorios_recibidos') or '').strip()
+        if len(estado_fisico) > 2000 or len(accesorios_recibidos) > 1000:
+            flash('La descripción del estado o los accesorios supera el límite permitido.', 'warning')
+            return redirect(url_for('ordenes.nuevo'))
         
         if not cliente_id or db.session.get(Cliente, cliente_id) is None:
             flash('Debe seleccionar un cliente válido', 'warning')
@@ -219,6 +224,18 @@ def nuevo():
             db.session.add(orden)
             db.session.commit()
             numero_orden = orden.numero_orden
+
+        # Datos de recepción como nota interna auditable, sin migrar el esquema
+        # ni exponer observaciones internas en el portal del cliente.
+        if estado_fisico or accesorios_recibidos:
+            partes = ['[Ficha de recepción]']
+            if estado_fisico:
+                partes.append('Estado físico al recibir:\n' + estado_fisico)
+            if accesorios_recibidos:
+                partes.append('Accesorios recibidos:\n' + accesorios_recibidos)
+            db.session.add(OrdenNota(orden_id=orden.id, texto='\n\n'.join(partes),
+                                     usuario_id=current_user.id))
+            db.session.commit()
 
         # Fotos del estado en que se recibe el equipo (el «antes»).
         _guardar_fotos_subidas(orden, request.files.getlist('fotos_recepcion'),
@@ -286,6 +303,11 @@ def accion_rapida(id):
     acciones_validas = {item['estado'] for item in _acciones_rapidas_orden(orden)}
     if current_user.rol == 'recepcion':
         acciones_validas = {'Entregado'} if orden.estado == 'Listo para entregar' else set()
+        if nuevo_estado == 'Entregado' and orden.estado == 'Listo para entregar' and (
+                request.form.get('confirmacion_entrega') != 'on' or
+                request.form.get('accesorios_devueltos') != 'on'):
+            flash('Confirma la identidad del cliente y la comprobación de accesorios antes de cerrar la entrega.', 'warning')
+            return redirect(url_for('recepcion.preparar_entrega', id=orden.id))
     if nuevo_estado not in acciones_validas or not transicion_valida(estado_anterior, nuevo_estado):
         flash('La acción solicitada no está disponible para el estado actual de la orden.', 'warning')
         return redirect(url_for('recepcion.index') if current_user.rol == 'recepcion' else url_for('ordenes.ver', id=orden.id) + '#acciones-rapidas')
@@ -502,7 +524,7 @@ def subir_fotos(id):
         return redirect(url_for('recepcion.index') if current_user.rol == 'recepcion' else url_for('ordenes.ver', id=orden.id) + '#fotos')
 
     _guardar_fotos_subidas(orden, request.files.getlist('fotos'), tipo)
-    return redirect(url_for('recepcion.index') if current_user.rol == 'recepcion' else url_for('ordenes.ver', id=orden.id) + '#fotos')
+    return redirect(url_for('recepcion.preparar_entrega', id=orden.id) if current_user.rol == 'recepcion' else url_for('ordenes.ver', id=orden.id) + '#fotos')
 
 
 @ordenes_bp.route('/fotos/<int:foto_id>/eliminar', methods=['POST'])
@@ -1319,7 +1341,7 @@ def detalle_cliente(id):
 
 
 @ordenes_bp.route('/foto/<int:foto_id>')
-@rol_requerido(['administrador', 'tecnico', 'cliente'])
+@rol_requerido(['administrador', 'tecnico', 'recepcion', 'cliente'])
 def foto_archivo(foto_id):
     """Sirve fotos privadas comprobando siempre la propiedad de la orden."""
     foto = OrdenFoto.query.get_or_404(foto_id)
@@ -1331,6 +1353,9 @@ def foto_archivo(foto_id):
             abort(404)
     if current_user.rol == 'cliente':
         if not current_user.cliente_id or orden.cliente_id != current_user.cliente_id:
+            abort(404)
+    if current_user.rol == 'recepcion':
+        if orden.estado != 'Listo para entregar' or foto.tipo != 'entrega':
             abort(404)
     from services import fotos_service
     archivo = fotos_service._ruta_absoluta_segura(foto.nombre_archivo)
