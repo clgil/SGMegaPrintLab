@@ -169,16 +169,23 @@
     <!-- VISTA PARA PROVEEDOR -->
     <!-- ========================================== -->
     {% elif current_user.rol == 'proveedor' %}
-    <div class="alert alert-info">
-        <h5>👋 Bienvenido, {{ current_user.nombre }}</h5>
-        <p class="mb-0">Panel de control de inventario.</p>
-    </div>
+    <section class="provider-dashboard">
+      <div class="provider-hero d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+          <p class="small text-uppercase fw-semibold mb-1">Área de proveedor · MegaPrint Lab</p>
+          <h1 class="page-title mb-1">Bienvenido, {{ current_user.nombre }}</h1>
+          <p class="mb-0">Consulta las referencias disponibles y detecta las piezas que necesitan reposición.</p>
+        </div>
+        <a href="{{ url_for('inventario.index') }}" class="btn btn-primary btn-lg">
+          <i class="bi bi-box-seam me-2" aria-hidden="true"></i>Ver inventario
+        </a>
+      </div>
     
     <!-- Tarjetas resumen para proveedor -->
     <div class="row g-3 mb-4">
         <div class="col-12 col-sm-6 col-lg-4 animate-fade-in-up animate-delay-0">
             <a href="{{ url_for('inventario.index') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--primary">
+                <div class="stat-card provider-metric stat-card--primary">
                     <div class="stat-card__icon"><i class="bi bi-box-seam"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Total Piezas</div>
@@ -190,7 +197,7 @@
         </div>
         <div class="col-12 col-sm-6 col-lg-4 animate-fade-in-up animate-delay-1">
             <a href="{{ url_for('inventario.index') }}?stock=bajo" class="text-decoration-none">
-                <div class="stat-card stat-card--danger">
+                <div class="stat-card provider-metric stat-card--danger">
                     <div class="stat-card__icon"><i class="bi bi-exclamation-triangle"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Stock Bajo</div>
@@ -202,7 +209,7 @@
         </div>
         <div class="col-12 col-sm-6 col-lg-4 animate-fade-in-up animate-delay-2">
             <a href="{{ url_for('inventario.index') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--success">
+                <div class="stat-card provider-metric stat-card--success">
                     <div class="stat-card__icon"><i class="bi bi-coin"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Valor Inventario</div>
@@ -212,7 +219,8 @@
                 </div>
             </a>
         </div>
-    </div>
+      </div>
+    </section>
     
     <!-- ========================================== -->
     <!-- VISTA OPERATIVA PARA TÉCNICO -->

@@ -228,3 +228,15 @@ def test_tecnico_no_ve_alta_de_orden_ni_clientes_sin_ordenes_asignadas(app, clie
     assert 'Nueva Orden' not in html
     assert 'Cliente fuera de asignación' not in html
     assert 'Cliente Uno' in html
+
+
+def test_proveedor_ve_panel_visual_de_inventario_sin_dashboard_administrativo(app, client):
+    _crear_usuario(app, nombre='Proveedor Uno', usuario='proveedor_uno', rol='proveedor')
+    client.post('/login', data={'usuario': 'proveedor_uno', 'password': 'ClaveSegura123!'})
+    respuesta = client.get('/')
+    assert respuesta.status_code == 200
+    html = respuesta.get_data(as_text=True)
+    assert 'provider-dashboard' in html
+    assert 'Área de proveedor' in html
+    assert 'Ver inventario' in html
+    assert 'Panel Financiero' not in html
