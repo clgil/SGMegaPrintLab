@@ -100,7 +100,12 @@ def test_portal_lista_solo_ordenes_de_cliente_vinculado(app, client, base_data):
     client.post('/login', data={'usuario': 'portal_uno', 'password': 'ClaveSegura123!'})
     panel = client.get('/')
     assert panel.status_code == 200
-    assert 'Equipos y órdenes' in panel.get_data(as_text=True)
+    html_panel = panel.get_data(as_text=True)
+    assert 'Equipos y órdenes' in html_panel
+    assert 'client-dashboard' in html_panel
+    assert 'Portal de cliente' in html_panel
+    assert 'Ver mis equipos' in html_panel
+    assert 'OT-26-9999' not in html_panel
     respuesta = client.get('/ordenes/mis-ordenes')
     assert respuesta.status_code == 200
     contenido = respuesta.get_data(as_text=True)

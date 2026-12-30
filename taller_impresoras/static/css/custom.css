@@ -4294,3 +4294,33 @@ body.dark-mode .reception-filter-panel .input-group-text { color: var(--text-mut
   .reception-filter-summary { align-items: flex-start !important; }
   .reception-filter-summary > div { line-height: 1.8; }
 }
+
+/* PROFESSIONAL SAAS — portal de cliente */
+.client-dashboard .client-hero {
+  padding: clamp(1.1rem, 2.5vw, 1.8rem);
+  border: 1px solid var(--border-color, #e3e8ef);
+  border-radius: 1.1rem;
+  color: #173b68;
+  background: linear-gradient(120deg, #eaf3fc 0%, #f4f8fd 58%, #e4effa 100%);
+  box-shadow: 0 10px 26px rgba(25, 64, 105, .07);
+}
+.client-dashboard .client-hero .page-title { color: #173b68; }
+.client-dashboard .client-hero p { color: #53677d; }
+.client-dashboard .client-hero .btn { min-height: 48px; }
+.client-dashboard .client-metric { min-height: 126px; }
+.client-dashboard .client-orders-card { border-radius: 1rem; overflow: hidden; }
+.client-dashboard .client-orders-card .card-header { padding: 1rem 1.15rem; }
+.client-dashboard .client-orders-card .list-group-item { padding-top: .9rem; padding-bottom: .9rem; }
+.client-dashboard .client-orders-card .list-group-item:hover { background: var(--bs-tertiary-bg, #f8fafc); }
+body.dark-mode .client-dashboard .client-hero {
+  color: #e5effa;
+  background: linear-gradient(120deg, #172e48 0%, #1b3856 58%, #214466 100%);
+  border-color: var(--border-color, #344255);
+}
+body.dark-mode .client-dashboard .client-hero .page-title { color: #f1f6fc; }
+body.dark-mode .client-dashboard .client-hero p { color: #c0cfdf; }
+@media (max-width: 767.98px) {
+  .client-dashboard .client-hero { align-items: stretch !important; }
+  .client-dashboard .client-hero > .btn { width: 100%; }
+  .client-dashboard .client-orders-card .list-group-item > .d-flex { align-items: flex-start !important; }
+}

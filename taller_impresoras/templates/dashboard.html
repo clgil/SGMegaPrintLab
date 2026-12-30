@@ -48,16 +48,23 @@
     <!-- VISTA PARA CLIENTE -->
     <!-- ========================================== -->
     {% if current_user.rol == 'cliente' %}
-    <div class="alert alert-info">
-        <h5>👋 Bienvenido, {{ current_user.nombre }}</h5>
-        <p class="mb-0">Consulta todos los equipos que has entregado al taller, el avance de cada reparación y el historial de servicios.</p>
-    </div>
+    <section class="client-dashboard">
+      <div class="client-hero d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+          <p class="small text-uppercase fw-semibold mb-1">Portal de cliente · MegaPrint Lab</p>
+          <h1 class="page-title mb-1">Bienvenido, {{ current_user.nombre }}</h1>
+          <p class="mb-0">Consulta tus equipos, revisa el estado de las reparaciones y sigue tus servicios.</p>
+        </div>
+        <a href="{{ url_for('ordenes.mis_equipos') }}" class="btn btn-primary btn-lg">
+          <i class="bi bi-printer me-2" aria-hidden="true"></i>Ver mis equipos
+        </a>
+      </div>
     
     <!-- Tarjetas resumen para cliente -->
     <div class="row g-3 mb-4">
         <div class="col-12 col-sm-6 col-lg-3 animate-fade-in-up animate-delay-0">
             <a href="{{ url_for('ordenes.mis_ordenes') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--primary">
+                <div class="stat-card client-metric stat-card--primary">
                     <div class="stat-card__icon"><i class="bi bi-clipboard-data"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Equipos y órdenes</div>
@@ -69,7 +76,7 @@
         </div>
         <div class="col-12 col-sm-6 col-lg-3 animate-fade-in-up animate-delay-1">
             <a href="{{ url_for('ordenes.mis_ordenes') }}?estado=Pendiente" class="text-decoration-none">
-                <div class="stat-card stat-card--warning">
+                <div class="stat-card client-metric stat-card--warning">
                     <div class="stat-card__icon"><i class="bi bi-clock-history"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Órdenes Pendientes</div>
@@ -81,7 +88,7 @@
         </div>
         <div class="col-12 col-sm-6 col-lg-3 animate-fade-in-up animate-delay-2">
             <a href="{{ url_for('ordenes.mis_ordenes') }}?estado=En reparacion" class="text-decoration-none">
-                <div class="stat-card stat-card--info">
+                <div class="stat-card client-metric stat-card--info">
                     <div class="stat-card__icon"><i class="bi bi-wrench-adjustable"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">En Reparación</div>
@@ -93,7 +100,7 @@
         </div>
         <div class="col-12 col-sm-6 col-lg-3 animate-fade-in-up animate-delay-3">
             <a href="{{ url_for('ordenes.mis_ordenes') }}?estado=Entregado" class="text-decoration-none">
-                <div class="stat-card stat-card--success">
+                <div class="stat-card client-metric stat-card--success">
                     <div class="stat-card__icon"><i class="bi bi-check-circle"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Completadas</div>
@@ -109,7 +116,7 @@
     <div class="row g-3 mb-4">
         <div class="col-12 col-sm-6 col-md-4 animate-fade-in-up animate-delay-4">
             <a href="{{ url_for('ordenes.mis_equipos') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--secondary">
+                <div class="stat-card client-metric stat-card--secondary">
                     <div class="stat-card__icon"><i class="bi bi-printer"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Mis equipos</div>
@@ -129,7 +136,7 @@
     <!-- Últimas órdenes del cliente -->
     <div class="row">
         <div class="col-12 animate-fade-in-up animate-delay-5">
-            <div class="card shadow-sm">
+            <div class="card shadow-sm client-orders-card">
                 <div class="card-header">
                     <h5>📋 Mis Últimas Órdenes</h5>
                 </div>
@@ -156,7 +163,7 @@
                 </div>
             </div>
         </div>
-    </div>
+      </section>
     
     <!-- ========================================== -->
     <!-- VISTA PARA PROVEEDOR -->
