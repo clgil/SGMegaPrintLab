@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Recepción · MegaPrint Lab{% endblock %}
 {% block content %}
-<div class="container-fluid reception-page">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+<div class="container-fluid reception-page intake-dashboard">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 reception-page__header">
     <div><p class="text-uppercase small text-muted fw-semibold mb-1">MegaPrint Lab · Área operativa</p><h1 class="page-title mb-1"><i class="bi bi-inbox page-title-icon" aria-hidden="true"></i> Recepción</h1><p class="text-muted mb-0">Registra entradas, consulta el avance y entrega equipos terminados.</p></div>
     <div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-secondary" href="{{ url_for('clientes.nuevo') }}"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Nuevo cliente</a><a class="btn btn-outline-primary" href="{{ url_for('dispositivos.nuevo') }}"><i class="bi bi-printer me-1" aria-hidden="true"></i>Registrar equipo</a><a class="btn btn-primary btn-lg" href="{{ url_for('ordenes.nuevo') }}"><i class="bi bi-plus-circle me-2" aria-hidden="true"></i>Recibir equipo</a></div>
   </div>
@@ -11,7 +11,7 @@
     <div class="col-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('recepcion.index', estado=filtro) }}"><div class="stat-card stat-card--{{ tono }} h-100"><div class="stat-card__icon"><i class="bi {{ icono }}"></i></div><div class="stat-card__content"><div class="stat-card__label">{{ titulo }}</div><div class="stat-card__value">{{ valor }}</div></div></div></a></div>
     {% endfor %}
   </div>
-  <section class="card shadow-sm">
+  <section class="card shadow-sm reception-list-card">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2"><h2 class="h5 mb-0">Equipos del taller</h2><span class="small text-muted">Últimas 100 órdenes</span></div>
     <div class="reception-filter-panel">
       <form method="get" class="row g-3 align-items-end">
