@@ -3,8 +3,8 @@
 {% block title %}{{ accion }} Orden de Reparación{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-    <div class="row mb-4">
+<div class="container-fluid order-form-page">
+    <div class="row mb-4 order-form-heading">
         <div class="col-12">
             <div class="d-flex justify-content-between align-items-center">
                 <h2><i class="bi bi-file-medical"></i> {{ accion }} Orden de Reparación</h2>
@@ -17,8 +17,8 @@
 
     <form method="POST" enctype="multipart/form-data" action="{{ url_for('ordenes.editar', id=orden.id) }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="card mb-4">
-            <div class="card-header bg-primary text-white">
+        <div class="card mb-4 order-form-section">
+            <div class="card-header order-form-section__header bg-primary text-white">
                 <h5 class="mb-0"><i class="bi bi-person"></i> Información del Cliente</h5>
             </div>
             <div class="card-body">
@@ -53,8 +53,8 @@
             </div>
         </div>
 
-        <div class="card mb-4">
-            <div class="card-header bg-success text-white">
+        <div class="card mb-4 order-form-section">
+            <div class="card-header order-form-section__header bg-success text-white">
                 <h5 class="mb-0"><i class="bi bi-tools"></i> Detalles de la Reparación</h5>
             </div>
             <div class="card-body">
@@ -125,8 +125,8 @@
             </div>
         </div>
 
-        <div class="card mb-4">
-            <div class="card-header bg-info text-white">
+        <div class="card mb-4 order-form-section">
+            <div class="card-header order-form-section__header bg-info text-white">
                 <h5 class="mb-0"><i class="bi bi-gear"></i> Piezas Utilizadas</h5>
             </div>
             <div class="card-body">
@@ -160,8 +160,8 @@
             </div>
         </div>
 
-        <div class="card mb-4">
-            <div class="card-header bg-warning">
+        <div class="card mb-4 order-form-section">
+            <div class="card-header order-form-section__header bg-warning">
                 <h5 class="mb-0"><i class="bi bi-currency-dollar"></i> Mano de Obra</h5>
             </div>
             <div class="card-body">
@@ -184,8 +184,8 @@
             </div>
         </div>
 
-        <div class="card mb-4">
-            <div class="card-header bg-info text-white">
+        <div class="card mb-4 order-form-section">
+            <div class="card-header order-form-section__header bg-info text-white">
                 <h5 class="mb-0"><i class="bi bi-shield-check me-1" aria-hidden="true"></i>Garantía de la reparación</h5>
             </div>
             <div class="card-body">
@@ -206,8 +206,8 @@
             </div>
         </div>
 
-        <div class="card mb-4">
-            <div class="card-header bg-success text-white">
+        <div class="card mb-4 order-form-section">
+            <div class="card-header order-form-section__header bg-success text-white">
                 <h5 class="mb-0"><i class="bi bi-calculator"></i> Resumen de Costos</h5>
             </div>
             <div class="card-body">
@@ -225,8 +225,8 @@
             </div>
         </div>
 
-        <div class="card mb-4">
-            <div class="card-header bg-secondary text-white">
+        <div class="card mb-4 order-form-section">
+            <div class="card-header order-form-section__header bg-secondary text-white">
                 <h5 class="mb-0"><i class="bi bi-sticky"></i> Notas Internas</h5>
             </div>
             <div class="card-body">
@@ -237,8 +237,8 @@
             </div>
         </div>
 
-        <div class="card mb-4">
-            <div class="card-header bg-dark text-white">
+        <div class="card mb-4 order-form-section">
+            <div class="card-header order-form-section__header bg-dark text-white">
                 <h5 class="mb-0"><i class="bi bi-camera"></i> Fotos de entrega (después)</h5>
             </div>
             <div class="card-body">
@@ -257,7 +257,7 @@
             </div>
         </div>
 
-        <div class="form-group">
+        <div class="order-form-actions d-flex flex-wrap gap-2 align-items-center">
             <button type="submit" class="btn btn-primary btn-lg">
                 <i class="bi bi-save"></i> Guardar Cambios
             </button>

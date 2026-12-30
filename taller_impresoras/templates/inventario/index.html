@@ -4,10 +4,10 @@
 {% block title %}Inventario - Taller de Impresoras{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+<div class="container-fluid inventory-page">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 inventory-page-heading">
         <div>
-            <h1 class="mb-1">📦 Inventario de Piezas</h1>
+            <h1 class="page-title mb-1"><i class="bi bi-box-seam page-title-icon" aria-hidden="true"></i> Inventario de Piezas</h1>
             <p class="text-muted mb-0">Existencias físicas, reservas y disponibilidad real.</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
@@ -23,35 +23,38 @@
     </div>
     
     <!-- Filtros -->
-    <div class="card mb-4">
+    <div class="card mb-4 inventory-filter-card">
         <div class="card-body">
-            <form method="GET" action="{{ url_for('inventario.index') }}" class="row g-3">
-                <div class="col-md-3">
-                    <input type="text" name="busqueda" class="form-control" placeholder="🔍 Buscar por nombre..." value="{{ busqueda_nombre or '' }}">
+            <form method="GET" action="{{ url_for('inventario.index') }}" class="row g-3 align-items-center">
+                <div class="col-12 col-md-4 col-xl-3">
+                    <label class="visually-hidden" for="inventarioBusqueda">Buscar pieza</label>
+                    <input id="inventarioBusqueda" type="search" name="busqueda" class="form-control" placeholder="Buscar pieza por nombre..." value="{{ busqueda_nombre or '' }}">
                 </div>
-                <div class="col-md-3">
-                    <select name="categoria_id" class="form-select">
+                <div class="col-12 col-md-4 col-xl-3">
+                    <label class="visually-hidden" for="inventarioCategoria">Filtrar por categoría</label>
+                    <select id="inventarioCategoria" name="categoria_id" class="form-select">
                         <option value="">Todas las categorías</option>
                         {% for cat in categorias %}
                         <option value="{{ cat.id }}" {% if categoria_seleccionada == cat.id %}selected{% endif %}>{{ cat.nombre }}</option>
                         {% endfor %}
                     </select>
                 </div>
-                <div class="col-md-3">
-                    <div class="form-check mt-2">
+                <div class="col-12 col-md-4 col-xl-3">
+                    <div class="form-check inventory-low-stock-check mt-2">
                         <input type="checkbox" name="stock_bajo" value="1" class="form-check-input" id="stockBajo" {% if mostrar_stock_bajo %}checked{% endif %}>
                         <label class="form-check-label" for="stockBajo">Mostrar solo stock bajo</label>
                     </div>
                 </div>
-                <div class="col-md-3">
-                    <button type="submit" class="btn btn-primary w-100">🔍 Filtrar</button>
+                <div class="col-12 col-xl-3 d-grid">
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Filtrar inventario</button>
                 </div>
             </form>
+            <div class="small text-muted mt-3"><i class="bi bi-boxes me-1" aria-hidden="true"></i>{{ piezas.total }} piezas registradas{% if mostrar_stock_bajo %} · Mostrando solo disponibilidad baja{% endif %}{% if busqueda_nombre %} · Búsqueda: {{ busqueda_nombre }}{% endif %}</div>
         </div>
     </div>
     
     <!-- Listado de piezas -->
-    <div class="card">
+    <div class="card inventory-results-card">
         <div class="card-body">
             <div class="d-none d-md-block">
             <div class="table-responsive">

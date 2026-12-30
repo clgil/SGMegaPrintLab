@@ -3,8 +3,8 @@
 {% block title %}{{ accion }} Orden de Reparación{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-    <div class="row mb-4">
+<div class="container-fluid order-form-page">
+    <div class="row mb-4 order-form-heading">
         <div class="col-12">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                 <h1 class="page-title mb-0"><i class="bi bi-file-medical page-title-icon" aria-hidden="true"></i> {{ accion }} Orden de Reparación</h1>
@@ -17,8 +17,8 @@
 
     <form method="POST" enctype="multipart/form-data" action="{% if orden %}{{ url_for('ordenes.editar', id=orden.id) }}{% else %}{{ url_for('ordenes.nuevo') }}{% endif %}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="card mb-4">
-            <div class="card-header bg-primary text-white">
+        <div class="card mb-4 order-form-section">
+            <div class="card-header order-form-section__header bg-primary text-white">
                 <h5 class="mb-0"><i class="bi bi-person"></i> Información del Cliente</h5>
             </div>
             <div class="card-body">
@@ -48,8 +48,8 @@
             </div>
         </div>
 
-        <div class="card mb-4">
-            <div class="card-header bg-success text-white">
+        <div class="card mb-4 order-form-section">
+            <div class="card-header order-form-section__header bg-success text-white">
                 <h5 class="mb-0"><i class="bi bi-tools"></i> {% if current_user.rol == 'recepcion' %}Datos de recepción{% else %}Detalles de la Reparación{% endif %}</h5>
             </div>
             <div class="card-body">
@@ -90,8 +90,8 @@
             </div>
         </div>
 
-        <div class="card mb-4">
-            <div class="card-header bg-dark text-white">
+        <div class="card mb-4 order-form-section">
+            <div class="card-header order-form-section__header bg-dark text-white">
                 <h5 class="mb-0"><i class="bi bi-camera"></i> Fotos de recepción (antes)</h5>
             </div>
             <div class="card-body">
@@ -113,8 +113,8 @@
 
         {% if orden %}
         {% if current_user.rol != 'recepcion' %}
-        <div class="card mb-4">
-            <div class="card-header bg-info text-white">
+        <div class="card mb-4 order-form-section">
+            <div class="card-header order-form-section__header bg-info text-white">
                 <h5 class="mb-0"><i class="bi bi-gear"></i> Piezas Utilizadas</h5>
             </div>
             <div class="card-body">
@@ -127,8 +127,8 @@
             </div>
         </div>
 
-        <div class="card mb-4">
-            <div class="card-header bg-warning">
+        <div class="card mb-4 order-form-section">
+            <div class="card-header order-form-section__header bg-warning">
                 <h5 class="mb-0"><i class="bi bi-clock-history"></i> Historial de Estados</h5>
             </div>
             <div class="card-body">
@@ -181,7 +181,7 @@
         {% endif %}
 
         {% endif %}
-        <div class="form-group">
+        <div class="order-form-actions d-flex flex-wrap gap-2 align-items-center">
             <button type="submit" class="btn btn-primary btn-lg">
                 <i class="bi bi-save"></i> {{ accion }} Orden
             </button>
