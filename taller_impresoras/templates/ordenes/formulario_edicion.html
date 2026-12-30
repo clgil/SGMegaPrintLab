@@ -3,21 +3,37 @@
 {% block title %}{{ accion }} Orden de Reparación{% endblock %}
 
 {% block content %}
-<div class="container-fluid order-form-page">
-    <div class="row mb-4 order-form-heading">
-        <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center">
-                <h2><i class="bi bi-file-medical"></i> {{ accion }} Orden de Reparación</h2>
-                <a href="{{ url_for('ordenes.ver', id=orden.id) }}" class="btn btn-secondary">
-                    <i class="bi bi-arrow-left"></i> Volver al detalle
-                </a>
+<div class="container-fluid order-form-page order-edit-page">
+    <div class="order-edit-heading mb-4">
+        <div class="order-edit-heading__copy">
+            <span class="order-edit-eyebrow">MEGAPRINT LAB · GESTIÓN DE SERVICIO</span>
+            <h1 class="page-title mb-1"><i class="bi bi-clipboard2-check page-title-icon" aria-hidden="true"></i> Editar orden de trabajo</h1>
+            <p class="text-muted mb-0">Actualiza el diagnóstico, la reparación, los recursos y las condiciones de entrega.</p>
+            <div class="order-edit-meta">
+                <span><i class="bi bi-hash" aria-hidden="true"></i> {{ orden.numero_orden }}</span>
+                <span><i class="bi bi-person" aria-hidden="true"></i> {{ orden.cliente.nombre if orden.cliente else 'Sin cliente' }}</span>
+                <span class="order-edit-status"><i class="bi bi-activity" aria-hidden="true"></i> {{ orden.estado }}</span>
             </div>
         </div>
+        <a href="{{ url_for('ordenes.ver', id=orden.id) }}" class="btn btn-outline-secondary order-edit-back">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver al detalle
+        </a>
     </div>
 
-    <form method="POST" enctype="multipart/form-data" action="{{ url_for('ordenes.editar', id=orden.id) }}">
+    <nav class="order-edit-nav" aria-label="Secciones de edición de la orden">
+        <a href="#edit-client"><i class="bi bi-person" aria-hidden="true"></i> Cliente</a>
+        <a href="#edit-repair"><i class="bi bi-tools" aria-hidden="true"></i> Reparación</a>
+        <a href="#edit-parts"><i class="bi bi-box-seam" aria-hidden="true"></i> Piezas</a>
+        <a href="#edit-labor"><i class="bi bi-wrench-adjustable" aria-hidden="true"></i> Mano de obra</a>
+        <a href="#edit-warranty"><i class="bi bi-shield-check" aria-hidden="true"></i> Garantía</a>
+        <a href="#edit-costs"><i class="bi bi-calculator" aria-hidden="true"></i> Costos</a>
+        <a href="#edit-notes"><i class="bi bi-sticky" aria-hidden="true"></i> Notas</a>
+        <a href="#edit-photos"><i class="bi bi-camera" aria-hidden="true"></i> Fotos</a>
+    </nav>
+
+    <form class="order-edit-form" method="POST" enctype="multipart/form-data" action="{{ url_for('ordenes.editar', id=orden.id) }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="card mb-4 order-form-section">
+        <div class="card mb-4 order-form-section order-edit-section" id="edit-client">
             <div class="card-header order-form-section__header bg-primary text-white">
                 <h5 class="mb-0"><i class="bi bi-person"></i> Información del Cliente</h5>
             </div>
@@ -53,7 +69,7 @@
             </div>
         </div>
 
-        <div class="card mb-4 order-form-section">
+        <div class="card mb-4 order-form-section order-edit-section" id="edit-repair">
             <div class="card-header order-form-section__header bg-success text-white">
                 <h5 class="mb-0"><i class="bi bi-tools"></i> Detalles de la Reparación</h5>
             </div>
@@ -125,7 +141,7 @@
             </div>
         </div>
 
-        <div class="card mb-4 order-form-section">
+        <div class="card mb-4 order-form-section order-edit-section" id="edit-parts">
             <div class="card-header order-form-section__header bg-info text-white">
                 <h5 class="mb-0"><i class="bi bi-gear"></i> Piezas Utilizadas</h5>
             </div>
@@ -160,7 +176,7 @@
             </div>
         </div>
 
-        <div class="card mb-4 order-form-section">
+        <div class="card mb-4 order-form-section order-edit-section" id="edit-labor">
             <div class="card-header order-form-section__header bg-warning">
                 <h5 class="mb-0"><i class="bi bi-currency-dollar"></i> Mano de Obra</h5>
             </div>
@@ -184,7 +200,7 @@
             </div>
         </div>
 
-        <div class="card mb-4 order-form-section">
+        <div class="card mb-4 order-form-section order-edit-section" id="edit-warranty">
             <div class="card-header order-form-section__header bg-info text-white">
                 <h5 class="mb-0"><i class="bi bi-shield-check me-1" aria-hidden="true"></i>Garantía de la reparación</h5>
             </div>
@@ -206,7 +222,7 @@
             </div>
         </div>
 
-        <div class="card mb-4 order-form-section">
+        <div class="card mb-4 order-form-section order-edit-section order-edit-costs" id="edit-costs">
             <div class="card-header order-form-section__header bg-success text-white">
                 <h5 class="mb-0"><i class="bi bi-calculator"></i> Resumen de Costos</h5>
             </div>
@@ -225,7 +241,7 @@
             </div>
         </div>
 
-        <div class="card mb-4 order-form-section">
+        <div class="card mb-4 order-form-section order-edit-section" id="edit-notes">
             <div class="card-header order-form-section__header bg-secondary text-white">
                 <h5 class="mb-0"><i class="bi bi-sticky"></i> Notas Internas</h5>
             </div>
@@ -237,7 +253,7 @@
             </div>
         </div>
 
-        <div class="card mb-4 order-form-section">
+        <div class="card mb-4 order-form-section order-edit-section" id="edit-photos">
             <div class="card-header order-form-section__header bg-dark text-white">
                 <h5 class="mb-0"><i class="bi bi-camera"></i> Fotos de entrega (después)</h5>
             </div>
@@ -257,8 +273,8 @@
             </div>
         </div>
 
-        <div class="order-form-actions d-flex flex-wrap gap-2 align-items-center">
-            <button type="submit" class="btn btn-primary btn-lg">
+        <div class="order-form-actions order-edit-actions d-flex flex-wrap gap-2 align-items-center">
+            <button type="submit" class="btn btn-primary btn-lg" id="save-order-changes">
                 <i class="bi bi-save"></i> Guardar Cambios
             </button>
             <a href="{{ url_for('ordenes.ver', id=orden.id) }}" class="btn btn-secondary btn-lg">
