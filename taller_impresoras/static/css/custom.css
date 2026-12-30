@@ -4349,3 +4349,28 @@ body.dark-mode .provider-dashboard .provider-hero p { color: #c2d9ca; }
   .provider-dashboard .provider-hero { align-items: stretch !important; }
   .provider-dashboard .provider-hero > .btn { width: 100%; }
 }
+
+/* PROFESSIONAL SAAS — panel administrativo */
+.admin-dashboard .admin-hero {
+  padding: clamp(1.15rem, 2.5vw, 1.9rem);
+  border: 1px solid var(--border-color, #dce5f0);
+  border-radius: 1.1rem;
+  color: #edf5ff;
+  background: linear-gradient(120deg, #152f50 0%, #1e4c78 58%, #2b6598 100%);
+  box-shadow: 0 12px 28px rgba(20, 49, 82, .13);
+}
+.admin-dashboard .admin-hero .page-title { color: #fff; }
+.admin-dashboard .admin-hero p { color: rgba(237,245,255,.8); }
+.admin-dashboard .admin-hero .btn { min-height: 48px; background: #fff; color: #174a7d; border-color: #fff; }
+.admin-dashboard .admin-hero .btn:hover { background: #edf5ff; color: #12395f; }
+.admin-dashboard .admin-metric { min-height: 126px; }
+.admin-dashboard > h4 { margin-top: 1.8rem; font-weight: 700; letter-spacing: -.02em; }
+.admin-dashboard .card { border-radius: .95rem; overflow: hidden; }
+.admin-dashboard .card-header { padding: 1rem 1.15rem; }
+body.dark-mode .admin-dashboard .admin-hero { background: linear-gradient(120deg, #14283e 0%, #1b3b59 58%, #245476 100%); }
+body.dark-mode .admin-dashboard .admin-hero .btn { background: #e7f1fb; color: #173b5e; }
+@media (max-width: 767.98px) {
+  .admin-dashboard .admin-hero { align-items: stretch !important; }
+  .admin-dashboard .admin-hero > .btn { width: 100%; }
+  .admin-dashboard > h4 { margin-top: 1.35rem; font-size: 1.1rem; }
+}

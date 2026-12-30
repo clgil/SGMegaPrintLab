@@ -322,16 +322,23 @@
     <!-- VISTA PARA ADMINISTRADOR (completa) -->
     <!-- ========================================== -->
     {% elif current_user.rol == 'administrador' %}
-    <div class="alert alert-info">
-        <h5>👋 Bienvenido, {{ current_user.nombre }}</h5>
-        <p class="mb-0">Panel de control administrativo del taller.</p>
-    </div>
+    <section class="admin-dashboard">
+      <div class="admin-hero d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+          <p class="small text-uppercase fw-semibold mb-1">Administración · MegaPrint Lab</p>
+          <h1 class="page-title mb-1">Bienvenido, {{ current_user.nombre }}</h1>
+          <p class="mb-0">Resumen general de operaciones, actividad y resultados del taller.</p>
+        </div>
+        <a href="{{ url_for('ordenes.nuevo') }}" class="btn btn-primary btn-lg">
+          <i class="bi bi-plus-circle me-2" aria-hidden="true"></i>Nueva orden
+        </a>
+      </div>
     
     <!-- Tarjetas resumen para administrador -->
     <div class="row g-3 mb-4">
 <div class="col-12 col-sm-6 col-md-4 col-xxl-2 animate-fade-in-up animate-delay-0">
             <a href="{{ url_for('ordenes.index') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--primary">
+                <div class="stat-card admin-metric stat-card--primary">
                     <div class="stat-card__icon"><i class="bi bi-clipboard-data"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Órdenes Totales</div>
@@ -344,7 +351,7 @@
 
 <div class="col-12 col-sm-6 col-md-4 col-xxl-2 animate-fade-in-up animate-delay-1">
             <a href="{{ url_for('ordenes.index') }}?estado=Entregado" class="text-decoration-none">
-                <div class="stat-card stat-card--success">
+                <div class="stat-card admin-metric stat-card--success">
                     <div class="stat-card__icon"><i class="bi bi-check-circle"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Completadas</div>
@@ -357,7 +364,7 @@
 
 <div class="col-12 col-sm-6 col-md-4 col-xxl-2 animate-fade-in-up animate-delay-2">
             <a href="{{ url_for('ordenes.index') }}?estado=Pendiente" class="text-decoration-none">
-                <div class="stat-card stat-card--warning">
+                <div class="stat-card admin-metric stat-card--warning">
                     <div class="stat-card__icon"><i class="bi bi-clock-history"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Pendientes</div>
@@ -370,7 +377,7 @@
 
 <div class="col-12 col-sm-6 col-md-4 col-xxl-2 animate-fade-in-up animate-delay-3">
             <a href="{{ url_for('tecnicos.index') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--info">
+                <div class="stat-card admin-metric stat-card--info">
                     <div class="stat-card__icon"><i class="bi bi-tools"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Técnicos</div>
@@ -383,7 +390,7 @@
 
 <div class="col-12 col-sm-6 col-md-4 col-xxl-2 animate-fade-in-up animate-delay-4">
             <a href="{{ url_for('inventario.index') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--secondary">
+                <div class="stat-card admin-metric stat-card--secondary">
                     <div class="stat-card__icon"><i class="bi bi-box-seam"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Piezas</div>
@@ -396,7 +403,7 @@
 
 <div class="col-12 col-sm-6 col-md-4 col-xxl-2 animate-fade-in-up animate-delay-5">
             <a href="{{ url_for('clientes.index') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--secondary">
+                <div class="stat-card admin-metric stat-card--secondary">
                     <div class="stat-card__icon"><i class="bi bi-people"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Clientes</div>
@@ -413,7 +420,7 @@
     <div class="row g-3 mb-4">
 <div class="col-12 col-sm-6 col-md-6 col-xxl-3 animate-fade-in-up animate-delay-0">
             <a href="{{ url_for('reportes.gastos') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--danger">
+                <div class="stat-card admin-metric stat-card--danger">
                     <div class="stat-card__icon"><i class="bi bi-cash-coin"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Inversión en Piezas</div>
@@ -426,7 +433,7 @@
 
 <div class="col-12 col-sm-6 col-md-6 col-xxl-3 animate-fade-in-up animate-delay-1">
             <a href="{{ url_for('inventario.index') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--success">
+                <div class="stat-card admin-metric stat-card--success">
                     <div class="stat-card__icon"><i class="bi bi-box-seam"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Valor Inventario</div>
@@ -439,7 +446,7 @@
 
 <div class="col-12 col-sm-6 col-md-6 col-xxl-3 animate-fade-in-up animate-delay-2">
             <a href="{{ url_for('reportes.ingresos') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--primary">
+                <div class="stat-card admin-metric stat-card--primary">
                     <div class="stat-card__icon"><i class="bi bi-graph-up-arrow"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Ingresos Brutos</div>
@@ -452,7 +459,7 @@
 
 <div class="col-12 col-sm-6 col-md-6 col-xxl-3 animate-fade-in-up animate-delay-3">
             <a href="{{ url_for('reportes.gastos') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--warning">
+                <div class="stat-card admin-metric stat-card--warning">
                     <div class="stat-card__icon"><i class="bi bi-wallet2"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Ganancia Neta</div>
@@ -469,7 +476,7 @@
     <div class="row g-3 mb-4">
 <div class="col-12 col-sm-6 col-md-4 animate-fade-in-up animate-delay-0">
             <a href="{{ url_for('reportes.configuracion_financiera') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--danger">
+                <div class="stat-card admin-metric stat-card--danger">
                     <div class="stat-card__icon"><i class="bi bi-receipt"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">ISIP</div>
@@ -482,7 +489,7 @@
 
 <div class="col-12 col-sm-6 col-md-4 animate-fade-in-up animate-delay-1">
             <a href="{{ url_for('reportes.configuracion_financiera') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--info">
+                <div class="stat-card admin-metric stat-card--info">
                     <div class="stat-card__icon"><i class="bi bi-shield-check"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Seguridad Social (5%)</div>
@@ -495,7 +502,7 @@
 
 <div class="col-12 col-sm-6 col-md-4 animate-fade-in-up animate-delay-2">
             <a href="{{ url_for('reportes.gastos') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--danger">
+                <div class="stat-card admin-metric stat-card--danger">
                     <div class="stat-card__icon"><i class="bi bi-calculator"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Total a Pagar</div>
@@ -511,7 +518,7 @@
     <div class="row g-3 mb-4">
         <div class="col-12 col-md-6 animate-fade-in-up animate-delay-0">
             <a href="{{ url_for('reportes.gastos') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--warning">
+                <div class="stat-card admin-metric stat-card--warning">
                     <div class="stat-card__icon"><i class="bi bi-cash-stack"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Gastos Operativos</div>
@@ -525,7 +532,7 @@
         <!-- Gráfico simple de ingresos mensuales (texto) -->
         <div class="col-12 col-md-6 animate-fade-in-up animate-delay-1">
             <a href="{{ url_for('reportes.ingresos') }}" class="text-decoration-none">
-                <div class="stat-card stat-card--info stat-card--stacked">
+                <div class="stat-card admin-metric stat-card--info stat-card--stacked">
                     <div class="stat-card__icon"><i class="bi bi-bar-chart-line"></i></div>
                     <div class="stat-card__content">
                         <div class="stat-card__label">Ingresos últimos 6 meses</div>
@@ -579,6 +586,7 @@
             </div>
         </div>
     </div>
+      </section>
     {% endif %}
     <!-- Fin vista administrador -->
 </div>
