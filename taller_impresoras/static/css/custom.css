@@ -4400,3 +4400,36 @@ body.dark-mode .orders-page .order-mobile-card { background: var(--bg-card, #202
   .orders-page .orders-filter-card .card-body { padding: .95rem; }
   .orders-page .orders-filter-summary { align-items: flex-start !important; }
 }
+
+/* PROFESSIONAL SAAS — ficha de orden */
+.order-detail-page .order-detail-header {
+  padding: 1.15rem 1.25rem;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 1rem;
+  background: var(--bg-card, #fff);
+}
+.order-detail-page .order-detail-heading-copy { min-width: 0; }
+.order-detail-page .order-detail-heading-copy .page-title { overflow-wrap: anywhere; }
+.order-detail-page .order-detail-actions { justify-content: flex-end; }
+.order-detail-page .order-detail-actions .btn { min-height: 40px; }
+.order-detail-page .order-detail-info-card,
+.order-detail-page .order-detail-main-card,
+.order-detail-page > section.card { border-radius: .95rem; overflow: hidden; }
+.order-detail-page .order-detail-info-card .card-header,
+.order-detail-page .order-detail-main-card .card-header,
+.order-detail-page > section.card > .card-header { padding: .95rem 1.15rem; }
+.order-detail-page .order-detail-info-card .card-body p:last-child { margin-bottom: 0; }
+.order-detail-page .order-detail-main-card .card-body { line-height: 1.65; }
+.order-detail-page .order-quick-actions { border: 1px solid rgba(13,110,253,.2); box-shadow: 0 8px 22px rgba(13,110,253,.06); }
+.order-detail-page .order-quick-actions .card-header { background: rgba(13,110,253,.045); }
+.order-detail-page .order-quick-actions textarea { min-height: 76px; }
+.order-detail-page .order-quick-actions .btn { min-height: 40px; }
+body.dark-mode .order-detail-page .order-detail-header { background: var(--bg-card, #202b39); }
+body.dark-mode .order-detail-page .order-quick-actions .card-header { background: rgba(110,168,254,.08); }
+@media (max-width: 767.98px) {
+  .order-detail-page .order-detail-header { align-items: stretch !important; padding: 1rem; }
+  .order-detail-page .order-detail-actions { justify-content: flex-start; }
+  .order-detail-page .order-detail-actions .btn { flex: 1 1 auto; }
+  .order-detail-page .order-detail-main-card .card-body,
+  .order-detail-page .order-detail-info-card .card-body { padding: 1rem; }
+}
