@@ -3,7 +3,7 @@
 {% block title %}{{ accion }} Pieza de Repuesto{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
+<div class="container-fluid inventory-form-page">
     <div class="row mb-4">
         <div class="col-12">
             <div class="d-flex justify-content-between align-items-center">
@@ -15,7 +15,7 @@
         </div>
     </div>
 
-    <form method="POST" action="{% if pieza %}{{ url_for('inventario.editar', id=pieza.id) }}{% else %}{{ url_for('inventario.nuevo') }}{% endif %}">
+    <form class="inventory-form" method="POST" action="{% if pieza %}{{ url_for('inventario.editar', id=pieza.id) }}{% else %}{{ url_for('inventario.nuevo') }}{% endif %}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="card mb-4">
             <div class="card-header bg-primary text-white">

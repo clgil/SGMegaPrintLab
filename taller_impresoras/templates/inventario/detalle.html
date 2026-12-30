@@ -3,12 +3,14 @@
 {% block title %}Detalle de Pieza - Inventario{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
+<div class="container-fluid inventory-detail-page">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h1>📦 {{ pieza.nombre }}</h1>
         <div>
+            {% if current_user.rol == 'administrador' %}
             <a href="{{ url_for('inventario.entrada', id=pieza.id) }}" class="btn btn-success">📥 Registrar Entrada</a>
             <a href="{{ url_for('inventario.editar', id=pieza.id) }}" class="btn btn-warning">✏️ Editar</a>
+            {% endif %}
             <a href="{{ url_for('inventario.index') }}" class="btn btn-secondary">← Volver</a>
         </div>
     </div>

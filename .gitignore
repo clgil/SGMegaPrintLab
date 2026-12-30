@@ -39,3 +39,6 @@ taller_impresoras/static/uploads/*
 Thumbs.db
 *.swp
 *~
+
+# Local QA credentials (never commit)
+.qa/

@@ -89,7 +89,9 @@
                             <td class="d-none d-lg-table-cell">{{ pieza.proveedor or '-' }}</td>
                             <td>
                                 <a href="{{ url_for('inventario.ver', id=pieza.id) }}" class="btn btn-sm btn-outline-primary">👁️ Ver</a>
+                                {% if current_user.rol == 'administrador' %}
                                 <a href="{{ url_for('inventario.editar', id=pieza.id) }}" class="btn btn-sm btn-outline-secondary">✏️ Editar</a>
+                                {% endif %}
                             </td>
                         </tr>
                         {% else %}
@@ -137,9 +139,11 @@
                             <a href="{{ url_for('inventario.ver', id=pieza.id) }}" class="btn btn-outline-primary btn-sm flex-fill">
                                 <i class="bi bi-eye" aria-hidden="true"></i> Ver
                             </a>
+                            {% if current_user.rol == 'administrador' %}
                             <a href="{{ url_for('inventario.editar', id=pieza.id) }}" class="btn btn-primary btn-sm flex-fill">
                                 <i class="bi bi-pencil" aria-hidden="true"></i> Editar
                             </a>
+                            {% endif %}
                         </div>
                     </div>
                 </article>

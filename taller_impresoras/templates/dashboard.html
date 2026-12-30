@@ -593,7 +593,9 @@
 
 <script nonce="{{ csp_nonce }}">
 function toggleFechaPersonalizada() {
-    var periodo = document.getElementById('filtroPeriodo').value;
+    var filtroPeriodo = document.getElementById('filtroPeriodo');
+    if (!filtroPeriodo) return; // El filtro solo existe en el panel financiero del administrador.
+    var periodo = filtroPeriodo.value;
     var fechaDivs = document.querySelectorAll('.fecha-personalizada');
     if (periodo === 'personalizado') {
         fechaDivs.forEach(function(div) {
