@@ -4,46 +4,67 @@
 {% block title %}Órdenes - Taller de Impresoras{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 page-heading">
-        <h1 class="page-title mb-0"><i class="bi bi-clipboard-check page-title-icon" aria-hidden="true"></i> Órdenes de Reparación</h1>
+<div class="container-fluid orders-page">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 page-heading orders-page-heading">
+        <div>
+          <h1 class="page-title mb-1"><i class="bi bi-clipboard-check page-title-icon" aria-hidden="true"></i> Órdenes de Reparación</h1>
+          <p class="text-muted mb-0">Consulta el estado, responsable y detalles de cada servicio.</p>
+        </div>
         {% if current_user.rol == 'administrador' %}
         <a href="{{ url_for('ordenes.nuevo') }}" class="btn btn-primary btn-lg"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Nueva Orden</a>
         {% endif %}
     </div>
     
     <!-- Filtros -->
-    <div class="card mb-4">
+    <div class="card mb-4 orders-filter-card">
         <div class="card-body">
             <form method="GET" action="{{ url_for('ordenes.index') }}" class="row g-3">
-                <div class="col-md-3">
-                    <select name="estado" class="form-select">
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <label class="form-label visually-hidden" for="ordenFiltroEstado">Filtrar por estado</label>
+                    <select id="ordenFiltroEstado" name="estado" class="form-select">
                         <option value="">Todos los estados</option>
                         {% for est in estados %}
                         <option value="{{ est }}" {% if estado_seleccionado == est %}selected{% endif %}>{{ est }}</option>
                         {% endfor %}
                     </select>
                 </div>
-                <div class="col-md-3">
-                    <select name="cliente_id" class="form-select">
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <label class="form-label visually-hidden" for="ordenFiltroCliente">Filtrar por cliente</label>
+                    <select id="ordenFiltroCliente" name="cliente_id" class="form-select">
                         <option value="">Todos los clientes</option>
                         {% for cliente in clientes %}
                         <option value="{{ cliente.id }}" {% if cliente_seleccionado == cliente.id %}selected{% endif %}>{{ cliente.nombre }}</option>
                         {% endfor %}
                     </select>
                 </div>
-                <div class="col-md-4">
-                    <input type="text" class="form-control" name="busqueda" placeholder="Buscar por número o cliente..." value="{{ busqueda }}">
+                <div class="col-12 col-lg-4">
+                    <label class="form-label visually-hidden" for="ordenBusqueda">Buscar orden</label>
+                    <input id="ordenBusqueda" type="search" class="form-control" name="busqueda" placeholder="Número de orden o cliente..." value="{{ busqueda }}">
                 </div>
-                <div class="col-md-2">
-                    <button type="submit" class="btn btn-primary w-100">🔍 Filtrar</button>
+                <div class="col-12 col-lg-2 d-grid">
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Filtrar</button>
                 </div>
             </form>
+            <div class="orders-filter-summary d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+              <div class="small text-muted">
+                <i class="bi bi-list-check me-1" aria-hidden="true"></i>
+                {{ ordenes.total }} órdenes encontradas
+                {% if estado_seleccionado or cliente_seleccionado or busqueda %}
+                  <span class="ms-1">· Filtros activos:</span>
+                  {% if estado_seleccionado %}<span class="badge rounded-pill text-bg-light ms-1">{{ estado_seleccionado }}</span>{% endif %}
+                  {% if cliente_seleccionado %}<span class="badge rounded-pill text-bg-light ms-1">Cliente seleccionado</span>{% endif %}
+                  {% if busqueda %}<span class="badge rounded-pill text-bg-light ms-1">Búsqueda: {{ busqueda }}</span>{% endif %}
+                {% endif %}
+              </div>
+              {% if estado_seleccionado or cliente_seleccionado or busqueda %}
+              <a href="{{ url_for('ordenes.index') }}" class="btn btn-sm btn-link text-decoration-none p-0"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Limpiar filtros</a>
+              {% endif %}
+            </div>
         </div>
     </div>
     
     <!-- Listado de órdenes -->
-    <div class="card">
+    <div class="card orders-results-card">
         <div class="card-body orders-list-card-body">
             <div class="d-none d-md-block">
             <div class="table-responsive">

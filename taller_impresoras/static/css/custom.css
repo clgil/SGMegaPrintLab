@@ -4374,3 +4374,29 @@ body.dark-mode .admin-dashboard .admin-hero .btn { background: #e7f1fb; color: #
   .admin-dashboard .admin-hero > .btn { width: 100%; }
   .admin-dashboard > h4 { margin-top: 1.35rem; font-size: 1.1rem; }
 }
+
+/* PROFESSIONAL SAAS — listado de órdenes */
+.orders-page .orders-page-heading .page-title { margin-bottom: .15rem; }
+.orders-page .orders-filter-card,
+.orders-page .orders-results-card { border-radius: .95rem; overflow: hidden; }
+.orders-page .orders-filter-card .card-body { padding: 1.1rem 1.2rem; }
+.orders-page .orders-filter-card .form-control,
+.orders-page .orders-filter-card .form-select { min-height: 44px; }
+.orders-page .orders-filter-summary { min-height: 28px; }
+.orders-page .orders-table { margin-bottom: 0; vertical-align: middle; }
+.orders-page .orders-table thead th { padding: .9rem .75rem; color: var(--text-muted, #667085); font-size: .76rem; font-weight: 700; letter-spacing: .045em; text-transform: uppercase; white-space: nowrap; border-bottom-width: 1px; }
+.orders-page .orders-table tbody td { padding: .85rem .75rem; }
+.orders-page .order-action { width: 34px; height: 34px; display: inline-grid; place-items: center; padding: 0; }
+.orders-page .order-mobile-card { border: 1px solid var(--border-color, #e3e8ef); border-radius: .85rem; background: var(--bg-card, #fff); }
+.orders-page .order-mobile-card__meta { display: grid; gap: .45rem; color: var(--text-secondary, #667085); font-size: .88rem; }
+.orders-page .order-mobile-card__meta i { color: var(--bs-primary); }
+.orders-page .order-mobile-card__number { font-size: 1.05rem; letter-spacing: .015em; }
+.orders-page .order-mobile-card__eyebrow { color: var(--text-muted, #667085); font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.orders-page .order-mobile-card__actions .btn { min-height: 38px; }
+body.dark-mode .orders-page .order-mobile-card { background: var(--bg-card, #202b39); }
+@media (max-width: 767.98px) {
+  .orders-page .orders-page-heading { align-items: stretch !important; }
+  .orders-page .orders-page-heading > a { width: 100%; }
+  .orders-page .orders-filter-card .card-body { padding: .95rem; }
+  .orders-page .orders-filter-summary { align-items: flex-start !important; }
+}
