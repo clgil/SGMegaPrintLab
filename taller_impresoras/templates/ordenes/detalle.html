@@ -166,6 +166,19 @@
             {% endif %}
             <form method="post" action="{{ url_for('ordenes.accion_rapida', id=orden.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if 'Listo para entregar' in (acciones_rapidas|map(attribute='estado')|list) %}
+                <fieldset class="final-inspection-checklist mb-3" aria-describedby="final-inspection-help">
+                    <legend><i class="bi bi-clipboard2-check me-1" aria-hidden="true"></i>Inspección final antes de entregar</legend>
+                    <p class="small text-muted" id="final-inspection-help">Confirma cada punto. El sistema guardará esta lista en el historial de la orden.</p>
+                    <div class="row g-2">
+                        <div class="col-md-6"><label class="final-check-item"><input type="checkbox" name="prueba_funcional" required><span>Prueba funcional completada</span></label></div>
+                        <div class="col-md-6"><label class="final-check-item"><input type="checkbox" name="calidad_impresion" required><span>Calidad de impresión comprobada</span></label></div>
+                        <div class="col-md-6"><label class="final-check-item"><input type="checkbox" name="limpieza_equipo" required><span>Equipo limpio y ensamblado</span></label></div>
+                        <div class="col-md-6"><label class="final-check-item"><input type="checkbox" name="accesorios" required><span>Accesorios y componentes verificados</span></label></div>
+                        <div class="col-md-6"><label class="final-check-item"><input type="checkbox" name="piezas_verificadas" required><span>Piezas utilizadas y consumos revisados</span></label></div>
+                    </div>
+                </fieldset>
+                {% endif %}
                 <label for="quick-action-note" class="form-label">Observación de esta etapa (opcional)</label>
                 <textarea class="form-control mb-3" id="quick-action-note" name="observacion" rows="2" maxlength="1000" placeholder="Ej.: Se solicita el cabezal de reemplazo; pendiente de disponibilidad."></textarea>
                 <div class="d-flex flex-wrap gap-2">
@@ -180,8 +193,8 @@
                 </div>
             </form>
             <p class="small text-muted mt-3 mb-0">Las acciones rápidas respetan las etapas permitidas y registran quién realizó el cambio. Para cancelar o modificar piezas, usa el formulario completo.</p>
-            {% if orden.estado == 'Listo para entregar' and not orden.fotos_entrega %}
-            <p class="small text-muted mt-2 mb-0"><i class="bi bi-camera me-1" aria-hidden="true"></i>Recomendación: añade una foto del equipo antes de registrar la entrega.</p>
+            {% if orden.estado == 'Listo para entregar' %}
+            <div class="alert alert-info py-2 mt-3 mb-0"><i class="bi bi-camera me-1" aria-hidden="true"></i>La entrega queda bloqueada hasta subir al menos una foto del equipo terminado en <a href="#fotos">Fotos del equipo</a>. Compara con las imágenes de recepción y deja constancia de cualquier detalle visible.</div>
             {% endif %}
         </div>
     </section>

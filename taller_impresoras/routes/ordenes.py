@@ -293,6 +293,28 @@ def accion_rapida(id):
         flash('La observación no puede superar 1000 caracteres.', 'danger')
         return redirect(url_for('ordenes.ver', id=orden.id) + '#acciones-rapidas')
 
+    # Cierre técnico: no se permite preparar la entrega con piezas aún
+    # solicitadas/reservadas ni sin confirmar las comprobaciones finales.
+    checklist_cierre = (
+        ('prueba_funcional', 'Prueba funcional completada'),
+        ('calidad_impresion', 'Calidad de impresión comprobada'),
+        ('limpieza_equipo', 'Equipo limpio y ensamblado'),
+        ('accesorios', 'Accesorios y componentes verificados'),
+        ('piezas_verificadas', 'Piezas utilizadas y consumos revisados'),
+    )
+    if nuevo_estado == 'Listo para entregar':
+        if any(request.form.get(campo) != 'on' for campo, _ in checklist_cierre):
+            flash('Completa todos los puntos de la inspección final antes de marcar la orden como lista para entregar.', 'warning')
+            return redirect(url_for('ordenes.ver', id=orden.id) + '#acciones-rapidas')
+        from models import ReservaPieza
+        pendientes = ReservaPieza.query.filter(
+            ReservaPieza.orden_id == orden.id,
+            ReservaPieza.estado.in_(('solicitada', 'reservada'))
+        ).count()
+        if pendientes:
+            flash('Hay piezas solicitadas o reservadas sin confirmar su uso o liberación. Resuelve esas piezas antes del cierre.', 'warning')
+            return redirect(url_for('ordenes.ver', id=orden.id) + '#piezas-reservadas')
+
     if nuevo_estado in ('Esperando piezas', 'En reparacion', 'Listo para entregar', 'Entregado'):
         diagnostico_final = diagnostico_nuevo or (orden.diagnostico or '').strip()
         if not diagnostico_final:
@@ -326,6 +348,12 @@ def accion_rapida(id):
         else:
             orden.fecha_fin_garantia = None
 
+    if nuevo_estado == 'Listo para entregar':
+        resumen_checklist = '\n'.join('✓ ' + etiqueta for _, etiqueta in checklist_cierre)
+        db.session.add(OrdenNota(
+            orden_id=orden.id,
+            texto='[Inspección final de entrega]\n' + resumen_checklist,
+            usuario_id=current_user.id))
     if observacion:
         db.session.add(OrdenNota(
             orden_id=orden.id, texto=f'[{estado_anterior} → {nuevo_estado}] {observacion}',
@@ -535,6 +563,9 @@ def editar(id):
         if not transicion_valida(estado_anterior, nuevo_estado):
             flash(descripcion_transicion(estado_anterior, nuevo_estado), 'danger')
             return redirect(url_for('ordenes.editar', id=orden.id))
+        if nuevo_estado == 'Listo para entregar' and estado_anterior != nuevo_estado:
+            flash('Para marcar la orden como lista, utiliza la inspección final del detalle de la orden.', 'warning')
+            return redirect(url_for('ordenes.ver', id=orden.id) + '#acciones-rapidas')
         if modulo_habilitado('presupuestos') and nuevo_estado != estado_anterior and nuevo_estado in (
                 'En reparacion', 'Listo para entregar', 'Entregado'):
             presupuesto_actual = Presupuesto.query.filter_by(orden_id=orden.id).order_by(
