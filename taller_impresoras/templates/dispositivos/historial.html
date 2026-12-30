@@ -4,7 +4,7 @@
 {% block title %}Historial del equipo - Taller de Impresoras{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
+<div class="container-fluid device-history-page">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 page-heading">
         <div>
             <h1 class="page-title mb-1"><i class="bi bi-clock-history me-2" aria-hidden="true"></i>Historial del equipo</h1>
@@ -13,7 +13,7 @@
         <a href="{{ url_for('dispositivos.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver a dispositivos</a>
     </div>
 
-    <section class="card mb-4" aria-labelledby="device-history-summary">
+    <section class="card mb-4 device-history-summary" aria-labelledby="device-history-summary">
         <div class="card-header"><h2 class="h5 mb-0" id="device-history-summary">Identificación del equipo</h2></div>
         <div class="card-body">
             <div class="row g-3">
@@ -67,7 +67,7 @@
         </table>
     </div>
     {% else %}
-    <div class="card"><div class="card-body text-center py-5">
+    <div class="card device-history-empty"><div class="card-body text-center py-5">
         <i class="bi bi-clipboard2-x display-5 text-muted" aria-hidden="true"></i>
         <h3 class="h5 mt-3">Todavía no hay reparaciones registradas</h3>
         <p class="text-muted mb-0">Las órdenes futuras asociadas a este equipo aparecerán aquí automáticamente. No se reconstruyen servicios antiguos que no estén vinculados al dispositivo.</p>

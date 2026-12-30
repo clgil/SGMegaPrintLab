@@ -3,11 +3,11 @@
 {% block title %}{{ accion }} Dispositivo{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
+<div class="container-fluid device-form-page">
     <div class="row mb-4">
         <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center">
-                <h2><i class="bi bi-printer"></i> {{ accion }} Dispositivo</h2>
+            <div class="d-flex justify-content-between align-items-center device-form-page__header">
+                <div><span class="devices-page__eyebrow">GESTIÓN DE ACTIVOS</span><h1 class="page-title"><i class="bi bi-printer" aria-hidden="true"></i> {{ accion }} dispositivo</h1><p class="text-muted mb-0">{% if dispositivo %}Actualiza la identificación y los datos del equipo.{% else %}Registra un equipo y vincúlalo con su propietario.{% endif %}</p></div>
                 <a href="{{ url_for('recepcion.index') if current_user.rol == 'recepcion' else url_for('dispositivos.index') }}" class="btn btn-secondary py-3 d-block d-sm-inline-block w-100 w-sm-auto" style="min-height: 48px;">
                     <i class="bi bi-arrow-left"></i> Volver al listado
                 </a>
@@ -15,10 +15,10 @@
         </div>
     </div>
 
-    <form method="POST" action="{% if dispositivo %}{{ url_for('dispositivos.editar', id=dispositivo.id) }}{% else %}{{ url_for('dispositivos.nuevo') }}{% endif %}">
+    <form class="device-form" method="POST" action="{% if dispositivo %}{{ url_for('dispositivos.editar', id=dispositivo.id) }}{% else %}{{ url_for('dispositivos.nuevo') }}{% endif %}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="card mb-4">
-            <div class="card-header bg-primary text-white">
+        <section class="card mb-4 device-form__section">
+            <div class="card-header">
                 <h5 class="mb-0"><i class="bi bi-person"></i> Información del Propietario</h5>
             </div>
             <div class="card-body">
@@ -38,10 +38,10 @@
                     </div>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <div class="card mb-4">
-            <div class="card-header bg-success text-white">
+        <section class="card mb-4 device-form__section">
+            <div class="card-header">
                 <h5 class="mb-0"><i class="bi bi-printer"></i> Datos del Dispositivo</h5>
             </div>
             <div class="card-body">
@@ -100,9 +100,9 @@
                     </div>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <div class="d-grid gap-2 d-md-flex justify-content-md-start">
+        <div class="device-form__actions d-grid gap-2 d-md-flex justify-content-md-start">
             <button type="submit" class="btn btn-primary d-inline-flex align-items-center px-4 py-2">
                 <i class="bi bi-floppy me-2"></i> {{ accion }} Dispositivo
             </button>

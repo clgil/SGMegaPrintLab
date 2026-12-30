@@ -24,7 +24,7 @@
          El SW sirve /static/ con CACHE-FIRST: si cambia custom.css, sube
          el valor de ?v= (y la VERSION de static/sw.js) o los navegadores
          seguirán mostrando el CSS viejo. -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css', v='20261230-11') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css', v='20261230-12') }}">
     
     {% block extra_css %}{% endblock %}
 </head>
@@ -200,7 +200,7 @@
     </nav>
     
     <!-- Floating Action Button (FAB) para móvil - OCULTO en desktop -->
-    <div class="mobile-fab-container {% if request.endpoint in ['clientes.index', 'clientes.nuevo', 'clientes.editar'] %}d-none{% endif %}">
+    <div class="mobile-fab-container {% if request.endpoint in ['clientes.index', 'clientes.nuevo', 'clientes.editar', 'dispositivos.index', 'dispositivos.nuevo', 'dispositivos.editar', 'dispositivos.historial'] %}d-none{% endif %}">
         <button class="mobile-fab" id="mobileFab" aria-label="Nueva acción" aria-expanded="false">
             <i class="bi bi-plus-lg fab-icon-open"></i>
             <i class="bi bi-x-lg fab-icon-close"></i>
