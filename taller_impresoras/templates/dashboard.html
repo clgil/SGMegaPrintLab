@@ -251,10 +251,12 @@
           ('Por diagnosticar', ordenes_pendientes_diagnostico, 'bi-search', 'warning', 'En diagnostico', 'Requieren evaluación'),
           ('Esperando piezas', ordenes_esperando_piezas|default(0), 'bi-hourglass-split', 'info', 'Esperando piezas', 'Pendientes de repuesto'),
           ('En reparación', ordenes_en_reparacion|default(0), 'bi-tools', 'primary', 'En reparacion', 'En proceso técnico'),
-          ('Listas para entregar', ordenes_listas_entregar, 'bi-check-circle', 'success', 'Listo para entregar', 'Trabajo finalizado')
+          ('Listas para entregar', ordenes_listas_entregar, 'bi-check-circle', 'success', 'Listo para entregar', 'Trabajo finalizado'),
+          ('Entregas para hoy', ordenes_hoy_tecnico|default(0), 'bi-calendar-check', 'warning', '', 'Fecha prevista hoy'),
+          ('Entregas vencidas', ordenes_vencidas_tecnico|default(0), 'bi-alarm', 'danger', '', 'Requieren prioridad')
         ] %}
         <div class="col-6 col-xl">
-          <a href="{{ url_for('ordenes.index', estado=estado) }}" class="text-decoration-none d-block h-100">
+          <a href="{{ url_for('ordenes.index', estado=estado) if estado else '#technician-work-queue' }}" class="text-decoration-none d-block h-100">
             <div class="stat-card stat-card--{{ tono }} h-100 technician-metric">
               <div class="stat-card__icon"><i class="bi {{ icono }}" aria-hidden="true"></i></div>
               <div class="stat-card__content">
@@ -268,13 +270,13 @@
         {% endfor %}
       </div>
 
-      <section class="card technician-queue">
+      <section class="card technician-queue" id="technician-work-queue">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
           <div>
             <p class="small text-uppercase text-muted fw-semibold mb-1">Seguimiento</p>
             <h2 class="h5 mb-0"><i class="bi bi-wrench-adjustable-circle me-2" aria-hidden="true"></i>Mi carga de trabajo</h2>
           </div>
-          <span class="badge rounded-pill text-bg-light">{{ mis_ordenes_tecnico|length }} órdenes recientes</span>
+          <span class="badge rounded-pill text-bg-light">{{ total_ordenes_activas }} activas · {{ mis_ordenes_tecnico|length }} en seguimiento</span>
         </div>
         {% if mis_ordenes_tecnico %}
         <div class="list-group list-group-flush">

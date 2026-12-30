@@ -305,6 +305,14 @@ def register_main_routes(app):
                 context['ordenes_esperando_piezas'] = propias.filter_by(estado='Esperando piezas').count()
                 context['ordenes_en_reparacion'] = propias.filter_by(estado='En reparacion').count()
                 context['ordenes_listas_entregar'] = propias.filter_by(estado='Listo para entregar').count()
+                estados_activos_tecnico = ['Recibido', 'En diagnostico', 'Esperando piezas', 'En reparacion', 'Listo para entregar']
+                context['ordenes_vencidas_tecnico'] = propias.filter(
+                    Orden.fecha_prevista.isnot(None), Orden.fecha_prevista < date.today(),
+                    Orden.estado.in_(estados_activos_tecnico)
+                ).count()
+                context['ordenes_hoy_tecnico'] = propias.filter(
+                    Orden.fecha_prevista == date.today(), Orden.estado.in_(estados_activos_tecnico)
+                ).count()
             else:
                 context['mis_ordenes_tecnico'] = []
                 context['tecnico_sin_vincular'] = True
