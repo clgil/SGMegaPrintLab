@@ -33,7 +33,12 @@ def test_tecnico_solo_ve_ordenes_asignadas(app, client, base_data):
     client.post('/login', data={'usuario': 'tecnico_uno', 'password': 'ClaveSegura123!'})
     panel = client.get('/')
     assert panel.status_code == 200
-    assert 'Mi carga de trabajo' in panel.get_data(as_text=True)
+    html_panel = panel.get_data(as_text=True)
+    assert 'Mi carga de trabajo' in html_panel
+    assert 'technician-dashboard' in html_panel
+    assert 'technician-order-main' in html_panel
+    assert 'Por diagnosticar' in html_panel
+    assert 'OT-26-0001' in html_panel
     listado = client.get('/ordenes/')
     html = listado.get_data(as_text=True)
     assert 'OT-26-0001' in html

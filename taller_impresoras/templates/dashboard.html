@@ -211,40 +211,99 @@
     <!-- VISTA OPERATIVA PARA TÉCNICO -->
     <!-- ========================================== -->
     {% elif current_user.rol == 'tecnico' %}
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <div><p class="small text-muted text-uppercase fw-semibold mb-1">Área de trabajo</p><h1 class="page-title mb-1">Hola, {{ current_user.nombre }}</h1><p class="text-muted mb-0">Estas son tus órdenes asignadas y los próximos pasos.</p></div>
-        <a href="{{ url_for('ordenes.index') }}" class="btn btn-outline-primary"><i class="bi bi-list-task me-1"></i>Ver mis órdenes</a>
-    </div>
-    {% if tecnico_sin_vincular|default(false) %}
-    <div class="alert alert-warning" role="alert"><strong>Cuenta pendiente de vinculación.</strong> El administrador debe asociar tu usuario con tu ficha de técnico para mostrarte las órdenes asignadas.</div>
-    {% endif %}
-    <div class="row g-3 mb-4">
-        {% for titulo, valor, icono, tono, estado in [
-            ('Órdenes activas', total_ordenes_activas, 'bi-clipboard2-pulse', 'primary', ''),
-            ('En diagnóstico', ordenes_pendientes_diagnostico, 'bi-search', 'warning', 'En diagnostico'),
-            ('Esperando piezas', ordenes_esperando_piezas|default(0), 'bi-hourglass-split', 'info', 'Esperando piezas'),
-            ('En reparación', ordenes_en_reparacion|default(0), 'bi-tools', 'primary', 'En reparacion'),
-            ('Listas para entregar', ordenes_listas_entregar, 'bi-check-circle', 'success', 'Listo para entregar')
+    <section class="technician-dashboard">
+      <div class="technician-hero d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+          <p class="small text-uppercase fw-semibold mb-1">Área de trabajo · MegaPrint Lab</p>
+          <h1 class="page-title mb-1">Hola, {{ current_user.nombre }}</h1>
+          <p class="mb-0">Tu jornada de trabajo y las órdenes que necesitan tu atención.</p>
+        </div>
+        <a href="{{ url_for('ordenes.index') }}" class="btn btn-primary btn-lg">
+          <i class="bi bi-list-task me-2" aria-hidden="true"></i>Ir a mis órdenes
+        </a>
+      </div>
+
+      {% if tecnico_sin_vincular|default(false) %}
+      <div class="alert alert-warning d-flex align-items-start gap-2" role="alert">
+        <i class="bi bi-exclamation-triangle fs-5" aria-hidden="true"></i>
+        <div><strong>Cuenta pendiente de vinculación.</strong><br>El administrador debe asociar tu usuario con tu ficha de técnico para mostrarte las órdenes asignadas.</div>
+      </div>
+      {% endif %}
+
+      <div class="technician-metrics row g-3 mb-4">
+        {% for titulo, valor, icono, tono, estado, ayuda in [
+          ('Órdenes activas', total_ordenes_activas, 'bi-clipboard2-pulse', 'primary', '', 'Asignadas a ti'),
+          ('Por diagnosticar', ordenes_pendientes_diagnostico, 'bi-search', 'warning', 'En diagnostico', 'Requieren evaluación'),
+          ('Esperando piezas', ordenes_esperando_piezas|default(0), 'bi-hourglass-split', 'info', 'Esperando piezas', 'Pendientes de repuesto'),
+          ('En reparación', ordenes_en_reparacion|default(0), 'bi-tools', 'primary', 'En reparacion', 'En proceso técnico'),
+          ('Listas para entregar', ordenes_listas_entregar, 'bi-check-circle', 'success', 'Listo para entregar', 'Trabajo finalizado')
         ] %}
-        <div class="col-6 col-xl"><a href="{{ url_for('ordenes.index', estado=estado) }}" class="text-decoration-none"><div class="stat-card stat-card--{{ tono }} h-100"><div class="stat-card__icon"><i class="bi {{ icono }}"></i></div><div class="stat-card__content"><div class="stat-card__label">{{ titulo }}</div><div class="stat-card__value">{{ valor }}</div></div></div></a></div>
+        <div class="col-6 col-xl">
+          <a href="{{ url_for('ordenes.index', estado=estado) }}" class="text-decoration-none d-block h-100">
+            <div class="stat-card stat-card--{{ tono }} h-100 technician-metric">
+              <div class="stat-card__icon"><i class="bi {{ icono }}" aria-hidden="true"></i></div>
+              <div class="stat-card__content">
+                <div class="stat-card__label">{{ titulo }}</div>
+                <div class="stat-card__value">{{ valor }}</div>
+                <div class="stat-card__subtitle">{{ ayuda }}</div>
+              </div>
+            </div>
+          </a>
+        </div>
         {% endfor %}
-    </div>
-    <section class="card shadow-sm">
-        <div class="card-header d-flex justify-content-between align-items-center gap-2"><h2 class="h5 mb-0"><i class="bi bi-wrench-adjustable-circle me-2"></i>Mi carga de trabajo</h2><span class="small text-muted">{{ mis_ordenes_tecnico|length }} recientes</span></div>
+      </div>
+
+      <section class="card technician-queue">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <p class="small text-uppercase text-muted fw-semibold mb-1">Seguimiento</p>
+            <h2 class="h5 mb-0"><i class="bi bi-wrench-adjustable-circle me-2" aria-hidden="true"></i>Mi carga de trabajo</h2>
+          </div>
+          <span class="badge rounded-pill text-bg-light">{{ mis_ordenes_tecnico|length }} órdenes recientes</span>
+        </div>
         {% if mis_ordenes_tecnico %}
         <div class="list-group list-group-flush">
-            {% for orden in mis_ordenes_tecnico %}
-            <a href="{{ url_for('ordenes.ver', id=orden.id) }}" class="list-group-item list-group-item-action p-3 technician-work-item">
-                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2"><div class="flex-grow-1"><div class="d-flex flex-wrap gap-2 align-items-center mb-1"><strong>{{ orden.numero_orden }}</strong>{{ estado_badge(orden.estado) }}</div><div class="fw-semibold">{{ orden.cliente.nombre }}</div><div class="small text-muted">{% if orden.dispositivo %}{{ orden.dispositivo.marca }} {{ orden.dispositivo.modelo }}{% else %}Equipo sin ficha{% endif %} · Entrada {{ orden.fecha_entrada|fecha }}</div>{% if orden.fecha_prevista %}<div class="small mt-1"><span class="badge {% if orden.fecha_prevista < fecha_hoy and orden.estado not in ['Entregado','Cancelado'] %}text-bg-danger{% elif orden.fecha_prevista == fecha_hoy %}text-bg-warning{% else %}text-bg-light text-dark{% endif %}">{% if orden.fecha_prevista < fecha_hoy and orden.estado not in ['Entregado','Cancelado'] %}Entrega vencida{% elif orden.fecha_prevista == fecha_hoy %}Entrega prevista hoy{% else %}Entrega: {{ orden.fecha_prevista|fecha }}{% endif %}</span></div>{% endif %}<div class="small mt-2">{{ orden.problema_reportado|default('Sin descripción', true)|truncate(140) }}</div></div><i class="bi bi-chevron-right text-muted mt-2"></i></div>
-            </a>
-            {% endfor %}
+          {% for orden in mis_ordenes_tecnico %}
+          <a href="{{ url_for('ordenes.ver', id=orden.id) }}" class="list-group-item list-group-item-action technician-work-item">
+            <div class="technician-order-main">
+              <div class="technician-order-icon"><i class="bi bi-printer" aria-hidden="true"></i></div>
+              <div class="technician-order-info">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                  <strong class="technician-order-number">{{ orden.numero_orden }}</strong>
+                  {{ estado_badge(orden.estado) }}
+                </div>
+                <div class="fw-semibold">{{ orden.cliente.nombre }}</div>
+                <div class="small text-muted">{% if orden.dispositivo %}{{ orden.dispositivo.marca }} {{ orden.dispositivo.modelo }}{% else %}Equipo sin ficha{% endif %} · Entrada {{ orden.fecha_entrada|fecha }}</div>
+                <p class="small mb-0 mt-2 technician-order-description">{{ orden.problema_reportado|default('Sin descripción', true)|truncate(150) }}</p>
+              </div>
+              <div class="technician-order-meta">
+                {% if orden.fecha_prevista %}
+                  {% if orden.fecha_prevista < fecha_hoy and orden.estado not in ['Entregado','Cancelado'] %}
+                  <span class="badge text-bg-danger"><i class="bi bi-exclamation-circle me-1"></i>Entrega vencida</span>
+                  {% elif orden.fecha_prevista == fecha_hoy %}
+                  <span class="badge text-bg-warning"><i class="bi bi-calendar-event me-1"></i>Entrega hoy</span>
+                  {% else %}
+                  <span class="badge text-bg-light text-dark"><i class="bi bi-calendar3 me-1"></i>{{ orden.fecha_prevista|fecha }}</span>
+                  {% endif %}
+                {% else %}
+                  <span class="small text-muted">Sin fecha prevista</span>
+                {% endif %}
+                <span class="small text-primary fw-semibold">Abrir orden <i class="bi bi-arrow-up-right ms-1"></i></span>
+              </div>
+            </div>
+          </a>
+          {% endfor %}
         </div>
         {% else %}
-        <div class="empty-state py-5"><div class="empty-state__icon"><i class="bi bi-clipboard-check"></i></div><div class="empty-state__title">No tienes órdenes asignadas</div><div class="empty-state__description">Cuando recepción o administración te asigne un equipo, aparecerá aquí.</div></div>
+        <div class="empty-state py-5">
+          <div class="empty-state__icon"><i class="bi bi-clipboard-check"></i></div>
+          <div class="empty-state__title">No tienes órdenes asignadas</div>
+          <div class="empty-state__description">Cuando recepción o administración te asigne un equipo, aparecerá aquí.</div>
+        </div>
         {% endif %}
+      </section>
     </section>
-    
-    <!-- ========================================== -->
+
     <!-- VISTA PARA ADMINISTRADOR (completa) -->
     <!-- ========================================== -->
     {% elif current_user.rol == 'administrador' %}
